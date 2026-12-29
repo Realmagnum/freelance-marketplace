@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/nats-io/nats.go"
+	geov1 "github.com/sskorolev/freelance-marketplace/gen/geo/v1"
 	matchingv1 "github.com/sskorolev/freelance-marketplace/gen/matching/v1"
 	reviewv1 "github.com/sskorolev/freelance-marketplace/gen/review/v1"
 	skillanalyzerv1 "github.com/sskorolev/freelance-marketplace/gen/skill-analyzer/v1"
@@ -70,12 +71,21 @@ func main() {
 
 	repo := repository.NewMemoryMatchRepository()
 	uc := usecase.NewMatchingUseCase(repo, analyzerGW, searcherGW, ratingsGW)
+	if geoAddr := os.Getenv("GEO_SERVICE_ADDR"); geoAddr != "" {
+		if geoConn, err := grpc.NewClient(geoAddr, dialOpts); err == nil {
+			defer geoConn.Close()
+			uc.SetGeoProvider(gateway.NewGeoGateway(geov1.NewGeoServiceClient(geoConn)))
+		}
+	}
 	h := handler.NewMatchingHandler(uc)
 
 	if nc != nil {
 		subscriber := infra.NewNATSSubscriber(nc)
 		if err := subscriber.SubscribeTaskCreated(uc); err != nil {
 			log.Printf("WARNING: failed to subscribe to task.created: %v", err)
+		}
+		if err := subscriber.SubscribeOfferRejected(uc); err != nil {
+			log.Printf("WARNING: failed to subscribe to offer.rejected: %v", err)
 		}
 
 		outbox := infra.NewOutboxPublisher(nc, repo)

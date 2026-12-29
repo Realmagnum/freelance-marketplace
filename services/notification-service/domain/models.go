@@ -6,3 +6,17 @@ type MatchFoundEvent struct {
 	WorkerName string
 	MatchID    string
 }
+
+type OfferRejectedEvent struct {
+	TaskID            string
+	ClientID          string
+	WorkerID          string
+	ReassignmentCount int32
+}
+
+type TaskFailedEvent struct {
+	TaskID            string
+	ClientID          string
+	Reason            string
+	ReassignmentCount int32
+}

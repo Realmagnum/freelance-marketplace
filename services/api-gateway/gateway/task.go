@@ -57,3 +57,15 @@ func (g *TaskGateway) ListTasks(ctx context.Context, clientID string) ([]domain.
 	}
 	return tasks, nil
 }
+
+func (g *TaskGateway) RejectOffer(ctx context.Context, taskID, workerID, reason string) (bool, string, int32, error) {
+	resp, err := g.client.RejectOffer(ctx, &taskv1.RejectOfferRequest{
+		TaskId:   taskID,
+		WorkerId: workerID,
+		Reason:   reason,
+	})
+	if err != nil {
+		return false, "", 0, err
+	}
+	return resp.GetAccepted(), resp.GetStatus(), resp.GetReassignmentCount(), nil
+}

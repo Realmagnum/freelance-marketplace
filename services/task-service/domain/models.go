@@ -6,6 +6,7 @@ const (
 	TaskStatusOpen     = "open"
 	TaskStatusAssigned = "assigned"
 	TaskStatusFailed   = "failed"
+	MaxReassignments   = 3
 )
 
 type ErrInvalidStatus struct {
@@ -25,6 +26,7 @@ type Task struct {
 	Status            string
 	AssignedWorkerID  string
 	ReassignmentCount int32
+	RejectedWorkerIDs []string
 }
 
 func (t *Task) IsOpen() bool {

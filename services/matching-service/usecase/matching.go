@@ -3,15 +3,19 @@ package usecase
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
+	"math"
 	"sort"
+	"sync"
 
 	"github.com/sskorolev/freelance-marketplace/services/matching-service/domain"
 )
 
 const (
-	searchBySkillsLimit   = 10
-	natsSubjectMatchFound = "match.found"
+	searchBySkillsLimit       = 10
+	natsSubjectMatchFound     = "match.found"
+	natsSubjectMatchingFailed = "matching.failed"
 )
 
 type MatchRepository interface {
@@ -34,20 +38,35 @@ type RatingProvider interface {
 	GetAverageRating(ctx context.Context, workerID string) (float64, error)
 }
 
+type GeoProvider interface {
+	GetDistancesBatch(ctx context.Context, fromCity string, toCities []string) ([]float64, error)
+}
+
 type MatchingUseCase struct {
 	repo     MatchRepository
 	analyzer SkillAnalyzer
 	searcher WorkerSearcher
 	ratings  RatingProvider
+	geo      GeoProvider
+
+	mu              sync.Mutex
+	seenDedup       map[string]bool
+	cachedSkills    map[string][]string
 }
 
 func NewMatchingUseCase(repo MatchRepository, analyzer SkillAnalyzer, searcher WorkerSearcher, ratings RatingProvider) *MatchingUseCase {
 	return &MatchingUseCase{
-		repo:     repo,
-		analyzer: analyzer,
-		searcher: searcher,
-		ratings:  ratings,
+		repo:         repo,
+		analyzer:     analyzer,
+		searcher:     searcher,
+		ratings:      ratings,
+		seenDedup:    make(map[string]bool),
+		cachedSkills: make(map[string][]string),
 	}
+}
+
+func (uc *MatchingUseCase) SetGeoProvider(geo GeoProvider) {
+	uc.geo = geo
 }
 
 func (uc *MatchingUseCase) ProcessTaskCreated(taskID, description, city string) {
@@ -61,41 +80,112 @@ func (uc *MatchingUseCase) ProcessTaskCreated(taskID, description, city string) 
 		return
 	}
 
-	analysis, err := uc.analyzer.AnalyzeText(ctx, description)
-	if err != nil {
-		log.Printf("failed to analyze text for task %s: %v", taskID, err)
+	uc.runMatching(ctx, matchID, taskID, description, city, 0, nil)
+}
+
+func (uc *MatchingUseCase) ProcessOfferRejected(taskID, description, city string, reassignmentCount int32, rejectedWorkerIDs []string) {
+	ctx := context.Background()
+	dedupKey := fmt.Sprintf("reassignment:%s:%d", taskID, reassignmentCount)
+
+	uc.mu.Lock()
+	if uc.seenDedup[dedupKey] {
+		uc.mu.Unlock()
+		log.Printf("duplicate offer.rejected %s, skipping", dedupKey)
 		return
 	}
-	log.Printf("task %s requirements: %v, level: %s, category: %s, urgent: %v",
-		taskID, analysis.Requirements, analysis.Level, analysis.Category, analysis.Urgency)
+	uc.seenDedup[dedupKey] = true
+	uc.mu.Unlock()
 
-	workers, err := uc.searcher.SearchBySkills(ctx, analysis.Requirements, searchBySkillsLimit)
+	matchID, _ := uc.repo.CreatePendingIfAbsent(fmt.Sprintf("%s-r%d", taskID, reassignmentCount))
+	uc.runMatching(ctx, matchID, taskID, description, city, reassignmentCount, rejectedWorkerIDs)
+}
+
+func (uc *MatchingUseCase) runMatching(ctx context.Context, matchID, taskID, description, city string, reassignmentCount int32, rejectedWorkerIDs []string) {
+	uc.mu.Lock()
+	requirements, cached := uc.cachedSkills[taskID]
+	uc.mu.Unlock()
+
+	if !cached {
+		analysis, err := uc.analyzer.AnalyzeText(ctx, description)
+		if err != nil {
+			log.Printf("failed to analyze text for task %s: %v", taskID, err)
+			return
+		}
+		requirements = analysis.Requirements
+		uc.mu.Lock()
+		uc.cachedSkills[taskID] = requirements
+		uc.mu.Unlock()
+	}
+
+	workers, err := uc.searcher.SearchBySkills(ctx, requirements, searchBySkillsLimit)
 	if err != nil {
 		log.Printf("failed to search workers for task %s: %v", taskID, err)
 		return
 	}
-	if len(workers) == 0 {
-		log.Printf("no workers found for task %s", taskID)
+
+	rejectedSet := make(map[string]bool, len(rejectedWorkerIDs))
+	for _, id := range rejectedWorkerIDs {
+		rejectedSet[id] = true
+	}
+
+	var eligible []domain.WorkerInfo
+	for _, w := range workers {
+		if !rejectedSet[w.ID] {
+			eligible = append(eligible, w)
+		}
+	}
+
+	if len(eligible) == 0 {
+		log.Printf("no eligible workers found for task %s", taskID)
+		failPayload, _ := json.Marshal(struct {
+			TaskID            string `json:"task_id"`
+			ReassignmentCount int32  `json:"reassignment_count"`
+			Reason            string `json:"reason"`
+		}{
+			TaskID:            taskID,
+			ReassignmentCount: reassignmentCount,
+			Reason:            "no eligible candidates",
+		})
+		uc.repo.CompleteWithEvent(matchID, nil, failPayload, natsSubjectMatchingFailed)
 		return
 	}
-	log.Printf("found %d candidate workers for task %s", len(workers), taskID)
+
+	var distances []float64
+	if uc.geo != nil && city != "" {
+		toCities := make([]string, len(eligible))
+		for i, w := range eligible {
+			toCities[i] = w.City
+		}
+		d, err := uc.geo.GetDistancesBatch(ctx, city, toCities)
+		if err != nil {
+			log.Printf("WARNING: geo GetDistancesBatch failed for task %s: %v (using fallback)", taskID, err)
+		} else if len(d) == len(eligible) {
+			distances = d
+		}
+	}
 
 	type candidateWithRating struct {
 		workerID string
 		name     string
 		rating   float64
+		distance float64
 	}
 	var candidates []candidateWithRating
-	for _, w := range workers {
+	for i, w := range eligible {
 		rating, err := uc.ratings.GetAverageRating(ctx, w.ID)
 		if err != nil {
 			log.Printf("failed to get rating for worker %s: %v", w.ID, err)
 			continue
 		}
+		dist := math.MaxFloat64
+		if distances != nil {
+			dist = distances[i]
+		}
 		candidates = append(candidates, candidateWithRating{
 			workerID: w.ID,
 			name:     w.Name,
 			rating:   rating,
+			distance: dist,
 		})
 	}
 
@@ -105,7 +195,10 @@ func (uc *MatchingUseCase) ProcessTaskCreated(taskID, description, city string) 
 	}
 
 	sort.Slice(candidates, func(i, j int) bool {
-		return candidates[i].rating > candidates[j].rating
+		if candidates[i].rating != candidates[j].rating {
+			return candidates[i].rating > candidates[j].rating
+		}
+		return candidates[i].distance < candidates[j].distance
 	})
 
 	best := candidates[0]

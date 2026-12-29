@@ -8,7 +8,11 @@ import (
 	"github.com/sskorolev/freelance-marketplace/services/notification-service/domain"
 )
 
-const natsSubjectMatchFound = "match.found"
+const (
+	natsSubjectMatchFound    = "match.found"
+	natsSubjectOfferRejected = "offer.rejected"
+	natsSubjectTaskFailed    = "task.failed"
+)
 
 type natsMatchFoundPayload struct {
 	TaskID     string `json:"task_id"`
@@ -47,5 +51,65 @@ func (s *NATSSubscriber) SubscribeMatchFound(handler MatchFoundHandler) error {
 		return err
 	}
 	log.Printf("subscribed to NATS subject %s", natsSubjectMatchFound)
+	return nil
+}
+
+type OfferRejectedHandler interface {
+	HandleOfferRejected(event domain.OfferRejectedEvent)
+}
+
+type TaskFailedHandler interface {
+	HandleTaskFailed(event domain.TaskFailedEvent)
+}
+
+func (s *NATSSubscriber) SubscribeOfferRejected(handler OfferRejectedHandler) error {
+	_, err := s.nc.Subscribe(natsSubjectOfferRejected, func(msg *nats.Msg) {
+		var payload struct {
+			TaskID            string `json:"task_id"`
+			ClientID          string `json:"client_id"`
+			WorkerID          string `json:"worker_id"`
+			ReassignmentCount int32  `json:"reassignment_count"`
+		}
+		if err := json.Unmarshal(msg.Data, &payload); err != nil {
+			log.Printf("failed to unmarshal offer.rejected: %v", err)
+			return
+		}
+		handler.HandleOfferRejected(domain.OfferRejectedEvent{
+			TaskID:            payload.TaskID,
+			ClientID:          payload.ClientID,
+			WorkerID:          payload.WorkerID,
+			ReassignmentCount: payload.ReassignmentCount,
+		})
+	})
+	if err != nil {
+		return err
+	}
+	log.Printf("subscribed to NATS subject %s", natsSubjectOfferRejected)
+	return nil
+}
+
+func (s *NATSSubscriber) SubscribeTaskFailed(handler TaskFailedHandler) error {
+	_, err := s.nc.Subscribe(natsSubjectTaskFailed, func(msg *nats.Msg) {
+		var payload struct {
+			TaskID            string `json:"task_id"`
+			ClientID          string `json:"client_id"`
+			Reason            string `json:"reason"`
+			ReassignmentCount int32  `json:"reassignment_count"`
+		}
+		if err := json.Unmarshal(msg.Data, &payload); err != nil {
+			log.Printf("failed to unmarshal task.failed: %v", err)
+			return
+		}
+		handler.HandleTaskFailed(domain.TaskFailedEvent{
+			TaskID:            payload.TaskID,
+			ClientID:          payload.ClientID,
+			Reason:            payload.Reason,
+			ReassignmentCount: payload.ReassignmentCount,
+		})
+	})
+	if err != nil {
+		return err
+	}
+	log.Printf("subscribed to NATS subject %s", natsSubjectTaskFailed)
 	return nil
 }
