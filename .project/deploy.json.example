@@ -1,0 +1,20 @@
+{
+  "target": "local",
+  "ssh": {
+    "key": ".ssh/id_rsa",
+    "host": "",
+    "user": "",
+    "appPath": "/var/www/app"
+  },
+  "desktop": {
+    "targets": ["macos", "linux", "windows"],
+    "shell": null,
+    "signing": false
+  },
+  "infra": {
+    "messageBroker": false,
+    "objectStorage": false
+  },
+  "ci": "none",
+  "domain": null
+}

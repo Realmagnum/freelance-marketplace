@@ -1,0 +1,58 @@
+{
+  "phase": "bootstrap",
+  "projectName": "",
+  "boardPath": ".project/board.md",
+  "profile": {
+    "mode": "greenfield",
+    "topology": "microservices",
+    "surface": "fullstack",
+    "stackPreset": "node-ts-react"
+  },
+  "openspec": {
+    "enabled": true,
+    "scope": "project",
+    "activeChange": null,
+    "storeCheckout": "shared"
+  },
+  "principles": {
+    "product": false,
+    "design": false,
+    "security": false
+  },
+  "approvals": {
+    "requirements": false,
+    "techStack": false,
+    "pages": false,
+    "prototype": false,
+    "batchApprovals": false,
+    "architecture": false,
+    "apiSpecs": false
+  },
+  "services": [],
+  "deployTarget": null,
+  "baseUrl": null,
+  "targets": {
+    "pageLoadMs": 500,
+    "apiP95Ms": 200,
+    "ciDurationSec": 300,
+    "consoleErrors": 0
+  },
+  "tests": { "backend": "pending", "frontend": "pending" },
+  "verification": {
+    "status": "pending",
+    "reviewMode": null,
+    "verifierRunAt": null,
+    "checkerStatus": "pending",
+    "findingsCount": 0,
+    "conformance": {
+      "wiring": "pending",
+      "emission": "pending",
+      "threading": "pending",
+      "dedup": "pending",
+      "evidence": "pending"
+    },
+    "metrics": {}
+  },
+  "prototypeReviewIterations": 0,
+  "testFixIterations": { "backend": 0, "frontend": 0 }
+}
