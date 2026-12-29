@@ -1,0 +1,29 @@
+service:
+  name: config-service
+  domain: config
+  language: go
+  owned_aggregates:
+    - ConfigEntry
+  responsibilities:
+    - Provide dynamic configuration entries
+
+api:
+  transport: grpc
+  endpoints:
+    - name: GetConfig
+    - name: ListConfig
+
+dependencies:
+  sync: []
+  storage:
+    - type: memory
+      name: app_config
+      owned_by: config-service
+
+events:
+  published: []
+  consumed: []
+
+edge_cases: []
+
+exceptions: []

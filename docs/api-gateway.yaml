@@ -1,0 +1,57 @@
+openapi: 3.0.3
+info:
+  title: Freelance Marketplace API Gateway
+  version: 0.2.0
+paths:
+  /api/v1/tasks:
+    post:
+      summary: Create task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [description, client_id, city]
+              properties:
+                description: { type: string }
+                client_id: { type: string }
+                city: { type: string }
+      responses:
+        "201": { description: Created }
+    get:
+      summary: List tasks
+      parameters:
+        - name: client_id
+          in: query
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+  /api/v1/tasks/{task_id}:
+    get:
+      summary: Get task
+      parameters:
+        - name: task_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+  /api/v1/offers/reject:
+    post:
+      summary: Reject a task offer and trigger automated re-matching
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [task_id, worker_id]
+              properties:
+                task_id: { type: string }
+                worker_id: { type: string }
+                reason: { type: string }
+      responses:
+        "202": { description: Rejection accepted for async processing }
+        "400": { description: Invalid request }
+        "500": { description: Downstream failure }

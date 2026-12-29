@@ -1,0 +1,51 @@
+service:
+  name: api-gateway
+  domain: edge
+  language: go
+  owned_aggregates:
+    - ApiRequest
+  responsibilities:
+    - Expose HTTP API on /api/v1
+    - Validate public request payloads
+    - Forward commands to domain services over gRPC
+
+api:
+  transport: http
+  public_prefix: /api/v1
+  endpoints:
+    - name: CreateTask
+      method: POST
+      path: /api/v1/tasks
+      contract: docs/api-gateway.yaml#/paths/~1api~1v1~1tasks/post
+    - name: ListTasks
+      method: GET
+      path: /api/v1/tasks
+      contract: docs/api-gateway.yaml#/paths/~1api~1v1~1tasks/get
+    - name: GetTask
+      method: GET
+      path: /api/v1/tasks/{task_id}
+      contract: docs/api-gateway.yaml#/paths/~1api~1v1~1tasks~1{task_id}/get
+    - name: RejectOffer
+      method: POST
+      path: /api/v1/offers/reject
+      contract: docs/api-gateway.yaml#/paths/~1api~1v1~1offers~1reject/post
+
+dependencies:
+  sync:
+    - service: task-service
+    - service: matching-service
+  storage:
+    - type: memory
+      name: app_gateway
+      owned_by: api-gateway
+
+events:
+  published: []
+  consumed: []
+
+edge_cases:
+  - id: EC-014
+    description: Rejection endpoint returns 400 on missing task_id or worker_id and 202 on valid payload
+    test: services/api-gateway/handler/http_test.go
+
+exceptions: []

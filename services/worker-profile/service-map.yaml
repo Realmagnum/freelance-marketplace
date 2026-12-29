@@ -1,0 +1,29 @@
+service:
+  name: worker-profile
+  domain: worker
+  language: go
+  owned_aggregates:
+    - WorkerProfile
+  responsibilities:
+    - Store worker profile attributes and city
+
+api:
+  transport: grpc
+  endpoints:
+    - name: GetWorkerProfile
+    - name: ListWorkers
+
+dependencies:
+  sync: []
+  storage:
+    - type: memory
+      name: app_worker_profiles
+      owned_by: worker-profile
+
+events:
+  published: []
+  consumed: []
+
+edge_cases: []
+
+exceptions: []

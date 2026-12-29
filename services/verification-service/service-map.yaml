@@ -1,0 +1,29 @@
+service:
+  name: verification-service
+  domain: worker
+  language: go
+  owned_aggregates:
+    - VerificationStatus
+  responsibilities:
+    - Store worker verification status
+
+api:
+  transport: grpc
+  endpoints:
+    - name: GetVerification
+    - name: ListVerifications
+
+dependencies:
+  sync: []
+  storage:
+    - type: memory
+      name: app_verification
+      owned_by: verification-service
+
+events:
+  published: []
+  consumed: []
+
+edge_cases: []
+
+exceptions: []

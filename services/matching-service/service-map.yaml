@@ -1,0 +1,77 @@
+service:
+  name: matching-service
+  domain: matching
+  language: go
+  owned_aggregates:
+    - MatchResult
+  responsibilities:
+    - Rank candidates by rating with distance tie-break
+    - Process offer.rejected events and select next candidate
+    - Enforce bounded reassignment workflow
+    - Publish match.found and offer.rejected via outbox
+
+api:
+  transport: grpc
+  endpoints:
+    - name: MatchTask
+    - name: RejectOffer
+
+dependencies:
+  sync:
+    - service: skill-analyzer
+    - service: worker-facade
+    - service: review-service
+    - service: geo-service
+    - service: task-service
+  storage:
+    - type: memory
+      name: app_matching
+      owned_by: matching-service
+
+events:
+  published:
+    - topic: match.found
+      write_path: outbox
+    - topic: offer.rejected
+      write_path: outbox
+  consumed:
+    - topic: task.created
+      dedup_key: task_id
+      on_duplicate: ignore
+    - topic: offer.rejected
+      dedup_key: event_id
+      on_duplicate: ignore
+
+edge_cases:
+  - id: EC-001
+    description: Equal rating chooses closer worker
+    test: services/matching-service/usecase/matching_test.go
+  - id: EC-002
+    description: Higher rating beats closer lower-rated worker
+    test: services/matching-service/usecase/matching_test.go
+  - id: EC-003
+    description: Unknown city distance is never treated as zero
+    test: services/matching-service/usecase/matching_test.go
+  - id: EC-004
+    description: Rejecting worker is excluded from next offer
+    test: services/matching-service/usecase/matching_test.go
+  - id: EC-005
+    description: Max 3 reassignments reached then next rejection fails task
+    test: services/matching-service/usecase/matching_test.go
+  - id: EC-006
+    description: No remaining candidate marks task failed
+    test: services/matching-service/usecase/matching_test.go
+  - id: EC-007
+    description: Duplicate rejection event ignored by consumer dedup
+    test: services/matching-service/infra/subscriber_test.go
+  - id: EC-008
+    description: Stale rejection from non-current worker ignored
+    test: services/matching-service/usecase/matching_test.go
+  - id: EC-009
+    description: Late rejection on failed task ignored
+    test: services/matching-service/usecase/matching_test.go
+  - id: EC-016
+    description: Worker city_id is threaded from worker-facade response into matching WorkerInfo
+    test: services/matching-service/gateway/worker_facade_test.go
+
+exceptions: []

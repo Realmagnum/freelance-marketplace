@@ -1,0 +1,29 @@
+service:
+  name: review-service
+  domain: review
+  language: go
+  owned_aggregates:
+    - Review
+  responsibilities:
+    - Store worker reviews and compute average rating
+
+api:
+  transport: grpc
+  endpoints:
+    - name: GetAverageRating
+    - name: ListReviews
+
+dependencies:
+  sync: []
+  storage:
+    - type: memory
+      name: app_reviews
+      owned_by: review-service
+
+events:
+  published: []
+  consumed: []
+
+edge_cases: []
+
+exceptions: []

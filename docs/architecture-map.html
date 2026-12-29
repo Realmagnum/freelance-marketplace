@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Architecture Map (12 units)</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 2rem; background: #0f172a; color: #e2e8f0; }
+    h1 { margin-top: 0; }
+    .diagram { background: #ffffff; color: #0f172a; padding: 1rem; border-radius: 0.75rem; margin-bottom: 1.5rem; overflow-x: auto; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 0.75rem; padding: 1rem; }
+    .card h2 { margin-top: 0; font-size: 1.1rem; display: flex; justify-content: space-between; align-items: center; }
+    .badge { font-size: 0.75rem; background: #334155; padding: 0.15rem 0.5rem; border-radius: 999px; }
+    .card p { margin: 0.35rem 0; font-size: 0.9rem; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <h1>Service &amp; Module Architecture Map</h1>
+  <div class="diagram">
+    <pre class="mermaid">
+flowchart LR
+  svc_0[&quot;api-gateway&quot;]
+  db_0[(&quot;app_gateway&quot;)]
+  svc_0 --&gt; db_0
+  svc_0 --&gt;|sync| svc_8
+  svc_0 --&gt;|sync| svc_3
+  svc_1[&quot;config-service&quot;]
+  db_1[(&quot;app_config&quot;)]
+  svc_1 --&gt; db_1
+  svc_2[&quot;geo-service&quot;]
+  db_2[(&quot;app_geo&quot;)]
+  svc_2 --&gt; db_2
+  svc_3[&quot;matching-service&quot;]
+  db_3[(&quot;app_matching&quot;)]
+  svc_3 --&gt; db_3
+  svc_3 --&gt;|sync| svc_7
+  svc_3 --&gt;|sync| svc_10
+  svc_3 --&gt;|sync| svc_6
+  svc_3 --&gt;|sync| svc_2
+  svc_3 --&gt;|sync| svc_8
+  svc_4[&quot;notification-service&quot;]
+  db_4[(&quot;app_notifications&quot;)]
+  svc_4 --&gt; db_4
+  svc_5[&quot;portfolio-service&quot;]
+  db_5[(&quot;app_portfolio&quot;)]
+  svc_5 --&gt; db_5
+  svc_6[&quot;review-service&quot;]
+  db_6[(&quot;app_reviews&quot;)]
+  svc_6 --&gt; db_6
+  svc_7[&quot;skill-analyzer&quot;]
+  db_7[(&quot;app_skill_analyzer&quot;)]
+  svc_7 --&gt; db_7
+  svc_8[&quot;task-service&quot;]
+  db_8[(&quot;app_tasks&quot;)]
+  svc_8 --&gt; db_8
+  svc_9[&quot;verification-service&quot;]
+  db_9[(&quot;app_verification&quot;)]
+  svc_9 --&gt; db_9
+  svc_10[&quot;worker-facade&quot;]
+  db_10[(&quot;app_worker_facade&quot;)]
+  svc_10 --&gt; db_10
+  svc_10 --&gt;|sync| svc_11
+  svc_10 --&gt;|sync| svc_5
+  svc_10 --&gt;|sync| svc_9
+  svc_11[&quot;worker-profile&quot;]
+  db_11[(&quot;app_worker_profiles&quot;)]
+  svc_11 --&gt; db_11
+  svc_8 -. &quot;task.created&quot; .-&gt; svc_3
+  svc_3 -. &quot;offer.rejected&quot; .-&gt; svc_3
+  svc_3 -. &quot;match.found&quot; .-&gt; svc_4
+  svc_8 -. &quot;task.reassigned&quot; .-&gt; svc_4
+  svc_8 -. &quot;task.failed&quot; .-&gt; svc_4
+    </pre>
+  </div>
+  <div class="grid">
+      <section class="card">
+        <h2>api-gateway <span class="badge">edge</span></h2>
+        <p><strong>Aggregates:</strong> ApiRequest</p>
+        <p><strong>Storage:</strong> app_gateway (memory)</p>
+        <p><strong>Sync deps:</strong> task-service, matching-service</p>
+        <p><strong>Publishes:</strong> —</p>
+        <p><strong>Consumes:</strong> —</p>
+        <p><strong>Edge cases:</strong> 1</p>
+      </section>
+
+      <section class="card">
+        <h2>config-service <span class="badge">config</span></h2>
+        <p><strong>Aggregates:</strong> ConfigEntry</p>
+        <p><strong>Storage:</strong> app_config (memory)</p>
+        <p><strong>Sync deps:</strong> —</p>
+        <p><strong>Publishes:</strong> —</p>
+        <p><strong>Consumes:</strong> —</p>
+        <p><strong>Edge cases:</strong> 0</p>
+      </section>
+
+      <section class="card">
+        <h2>geo-service <span class="badge">geo</span></h2>
+        <p><strong>Aggregates:</strong> City</p>
+        <p><strong>Storage:</strong> app_geo (memory)</p>
+        <p><strong>Sync deps:</strong> —</p>
+        <p><strong>Publishes:</strong> —</p>
+        <p><strong>Consumes:</strong> —</p>
+        <p><strong>Edge cases:</strong> 1</p>
+      </section>
+
+      <section class="card">
+        <h2>matching-service <span class="badge">matching</span></h2>
+        <p><strong>Aggregates:</strong> MatchResult</p>
+        <p><strong>Storage:</strong> app_matching (memory)</p>
+        <p><strong>Sync deps:</strong> skill-analyzer, worker-facade, review-service, geo-service, task-service</p>
+        <p><strong>Publishes:</strong> match.found, offer.rejected</p>
+        <p><strong>Consumes:</strong> task.created (dedup: task_id), offer.rejected (dedup: event_id)</p>
+        <p><strong>Edge cases:</strong> 10</p>
+      </section>
+
+      <section class="card">
+        <h2>notification-service <span class="badge">notification</span></h2>
+        <p><strong>Aggregates:</strong> Notification</p>
+        <p><strong>Storage:</strong> app_notifications (memory)</p>
+        <p><strong>Sync deps:</strong> —</p>
+        <p><strong>Publishes:</strong> —</p>
+        <p><strong>Consumes:</strong> match.found (dedup: offer_id), task.reassigned (dedup: event_id), task.failed (dedup: event_id)</p>
+        <p><strong>Edge cases:</strong> 3</p>
+      </section>
+
+      <section class="card">
+        <h2>portfolio-service <span class="badge">worker</span></h2>
+        <p><strong>Aggregates:</strong> PortfolioItem</p>
+        <p><strong>Storage:</strong> app_portfolio (memory)</p>
+        <p><strong>Sync deps:</strong> —</p>
+        <p><strong>Publishes:</strong> —</p>
+        <p><strong>Consumes:</strong> —</p>
+        <p><strong>Edge cases:</strong> 0</p>
+      </section>
+
+      <section class="card">
+        <h2>review-service <span class="badge">review</span></h2>
+        <p><strong>Aggregates:</strong> Review</p>
+        <p><strong>Storage:</strong> app_reviews (memory)</p>
+        <p><strong>Sync deps:</strong> —</p>
+        <p><strong>Publishes:</strong> —</p>
+        <p><strong>Consumes:</strong> —</p>
+        <p><strong>Edge cases:</strong> 0</p>
+      </section>
+
+      <section class="card">
+        <h2>skill-analyzer <span class="badge">matching</span></h2>
+        <p><strong>Aggregates:</strong> SkillAnalysis</p>
+        <p><strong>Storage:</strong> app_skill_analyzer (memory)</p>
+        <p><strong>Sync deps:</strong> —</p>
+        <p><strong>Publishes:</strong> —</p>
+        <p><strong>Consumes:</strong> —</p>
+        <p><strong>Edge cases:</strong> 0</p>
+      </section>
+
+      <section class="card">
+        <h2>task-service <span class="badge">task</span></h2>
+        <p><strong>Aggregates:</strong> Task</p>
+        <p><strong>Storage:</strong> app_tasks (memory)</p>
+        <p><strong>Sync deps:</strong> —</p>
+        <p><strong>Publishes:</strong> task.created, task.reassigned, task.failed</p>
+        <p><strong>Consumes:</strong> —</p>
+        <p><strong>Edge cases:</strong> 1</p>
+      </section>
+
+      <section class="card">
+        <h2>verification-service <span class="badge">worker</span></h2>
+        <p><strong>Aggregates:</strong> VerificationStatus</p>
+        <p><strong>Storage:</strong> app_verification (memory)</p>
+        <p><strong>Sync deps:</strong> —</p>
+        <p><strong>Publishes:</strong> —</p>
+        <p><strong>Consumes:</strong> —</p>
+        <p><strong>Edge cases:</strong> 0</p>
+      </section>
+
+      <section class="card">
+        <h2>worker-facade <span class="badge">worker</span></h2>
+        <p><strong>Aggregates:</strong> WorkerView</p>
+        <p><strong>Storage:</strong> app_worker_facade (memory)</p>
+        <p><strong>Sync deps:</strong> worker-profile, portfolio-service, verification-service</p>
+        <p><strong>Publishes:</strong> —</p>
+        <p><strong>Consumes:</strong> —</p>
+        <p><strong>Edge cases:</strong> 0</p>
+      </section>
+
+      <section class="card">
+        <h2>worker-profile <span class="badge">worker</span></h2>
+        <p><strong>Aggregates:</strong> WorkerProfile</p>
+        <p><strong>Storage:</strong> app_worker_profiles (memory)</p>
+        <p><strong>Sync deps:</strong> —</p>
+        <p><strong>Publishes:</strong> —</p>
+        <p><strong>Consumes:</strong> —</p>
+        <p><strong>Edge cases:</strong> 0</p>
+      </section>
+  </div>
+  <script type="module">
+    const MERMAID_CDN = 'https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs';
+    import(MERMAID_CDN)
+      .then(({ default: mermaid }) => {
+        mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' });
+        return mermaid.run({ querySelector: '.mermaid' });
+      })
+      .catch(() => {
+        const note = document.createElement('p');
+        note.style.cssText = 'color:#94a3b8;font-size:0.85rem;margin-top:0.5rem;';
+        note.textContent = 'Offline fallback: Mermaid CDN unreachable; raw diagram source shown above.';
+        document.querySelector('.diagram')?.appendChild(note);
+      });
+  </script>
+</body>
+</html>

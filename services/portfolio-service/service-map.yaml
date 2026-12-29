@@ -1,0 +1,29 @@
+service:
+  name: portfolio-service
+  domain: worker
+  language: go
+  owned_aggregates:
+    - PortfolioItem
+  responsibilities:
+    - Store worker portfolio entries
+
+api:
+  transport: grpc
+  endpoints:
+    - name: GetPortfolio
+    - name: ListPortfolio
+
+dependencies:
+  sync: []
+  storage:
+    - type: memory
+      name: app_portfolio
+      owned_by: portfolio-service
+
+events:
+  published: []
+  consumed: []
+
+edge_cases: []
+
+exceptions: []

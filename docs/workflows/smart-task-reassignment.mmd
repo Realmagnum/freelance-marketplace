@@ -1,0 +1,20 @@
+flowchart TD
+    A["Freelancer rejects offer<br/>POST /api/v1/offers/reject"] --> B["matching-service.RejectOffer"]
+    B --> C["Outbox: offer.rejected<br/>event_id = offer.rejected:task:worker"]
+    C --> D["NATS offer.rejected"]
+    D --> E["matching-service consumer<br/>dedup by event_id"]
+    E --> F{"worker_id == current offer<br/>and match not terminal?"}
+    F -- No --> G["Ignore stale/duplicate event"]
+    F -- Yes --> H{"reassignment_count >= 3<br/>or no remaining candidate?"}
+    H -- Yes --> I["task-service.FailTask<br/>status = failed"]
+    I --> J["Outbox: task.failed"]
+    J --> K["notification-service<br/>notify client: task failed"]
+    H -- No --> L["Pick next ranked candidate<br/>rating desc, distance asc tie-break"]
+    L --> M["task-service.ReassignTask<br/>count++, assigned_worker_id = next"]
+    M --> N["Outbox: task.reassigned"]
+    N --> O["notification-service<br/>notify client: task reassigned"]
+    M --> P["matching-service outbox: match.found<br/>new unique offer_id"]
+    P --> Q["notification-service<br/>SendOffer to new freelancer"]
+    Q --> R["Freelancer accepts or rejects"]
+    R -- Rejects --> A
+    R -- Accepts --> S["Task assigned and active"]

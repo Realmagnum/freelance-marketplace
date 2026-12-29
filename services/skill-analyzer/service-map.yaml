@@ -1,0 +1,28 @@
+service:
+  name: skill-analyzer
+  domain: matching
+  language: go
+  owned_aggregates:
+    - SkillAnalysis
+  responsibilities:
+    - Analyze task descriptions into required skills
+
+api:
+  transport: grpc
+  endpoints:
+    - name: AnalyzeTask
+
+dependencies:
+  sync: []
+  storage:
+    - type: memory
+      name: app_skill_analyzer
+      owned_by: skill-analyzer
+
+events:
+  published: []
+  consumed: []
+
+edge_cases: []
+
+exceptions: []

@@ -1,0 +1,34 @@
+service:
+  name: geo-service
+  domain: geo
+  language: go
+  owned_aggregates:
+    - City
+  responsibilities:
+    - Resolve canonical city identifiers from city names
+    - Calculate city-to-city distances in batch
+
+api:
+  transport: grpc
+  endpoints:
+    - name: GetDistance
+    - name: GetDistancesBatch
+    - name: ResolveCity
+
+dependencies:
+  sync: []
+  storage:
+    - type: memory
+      name: app_geo
+      owned_by: geo-service
+
+events:
+  published: []
+  consumed: []
+
+edge_cases:
+  - id: EC-015
+    description: City name resolves case-insensitively and batch distance returns all requested cities
+    test: services/geo-service/usecase/geo_test.go
+
+exceptions: []

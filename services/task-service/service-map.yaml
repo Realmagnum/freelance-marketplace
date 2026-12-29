@@ -1,0 +1,44 @@
+service:
+  name: task-service
+  domain: task
+  language: go
+  owned_aggregates:
+    - Task
+  responsibilities:
+    - Manage task lifecycle and assignment state
+    - Enforce reassignment limit and terminal failed status
+    - Publish task.created, task.reassigned, task.failed via outbox
+
+api:
+  transport: grpc
+  endpoints:
+    - name: CreateTask
+    - name: GetTask
+    - name: ListTasks
+    - name: AssignWorker
+    - name: ReassignTask
+    - name: FailTask
+
+dependencies:
+  sync: []
+  storage:
+    - type: memory
+      name: app_tasks
+      owned_by: task-service
+
+events:
+  published:
+    - topic: task.created
+      write_path: outbox
+    - topic: task.reassigned
+      write_path: outbox
+    - topic: task.failed
+      write_path: outbox
+  consumed: []
+
+edge_cases:
+  - id: EC-010
+    description: Task service rejects reassignment beyond limit and keeps failed status terminal
+    test: services/task-service/usecase/task_test.go
+
+exceptions: []

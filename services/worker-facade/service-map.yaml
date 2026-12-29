@@ -1,0 +1,33 @@
+service:
+  name: worker-facade
+  domain: worker
+  language: go
+  owned_aggregates:
+    - WorkerView
+  responsibilities:
+    - Aggregate worker profile, portfolio and verification data
+    - Return worker city identifier in search results
+
+api:
+  transport: grpc
+  endpoints:
+    - name: SearchBySkills
+    - name: GetWorker
+
+dependencies:
+  sync:
+    - service: worker-profile
+    - service: portfolio-service
+    - service: verification-service
+  storage:
+    - type: memory
+      name: app_worker_facade
+      owned_by: worker-facade
+
+events:
+  published: []
+  consumed: []
+
+edge_cases: []
+
+exceptions: []
