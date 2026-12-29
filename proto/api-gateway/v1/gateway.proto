@@ -8,6 +8,7 @@ service GatewayService {
   rpc CreateTask(CreateTaskRequest) returns (CreateTaskResponse);
   rpc GetTask(GetTaskRequest) returns (GetTaskResponse);
   rpc ListTasks(ListTasksRequest) returns (ListTasksResponse);
+  rpc RejectOffer(RejectOfferRequest) returns (RejectOfferResponse);
 }
 
 message CreateTaskRequest {
@@ -29,6 +30,7 @@ message GetTaskResponse {
   string description = 2;
   string status = 3;
   string assigned_worker_id = 4;
+  int32 reassignment_count = 5;
 }
 
 message ListTasksRequest {
@@ -44,4 +46,18 @@ message Task {
   string description = 2;
   string status = 3;
   string assigned_worker_id = 4;
+  int32 reassignment_count = 5;
+}
+
+message RejectOfferRequest {
+  string task_id = 1;
+  string worker_id = 2;
+  string reason = 3;
+}
+
+message RejectOfferResponse {
+  string task_id = 1;
+  string status = 2;
+  int32 reassignment_count = 3;
+  bool reassignment_triggered = 4;
 }

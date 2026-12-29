@@ -45,6 +45,14 @@ func main() {
 	h := handler.NewTaskHandler(uc)
 
 	if nc != nil {
+		subscriber := infra.NewNATSSubscriber(nc)
+		if err := subscriber.SubscribeMatchFound(uc); err != nil {
+			log.Printf("WARNING: failed to subscribe to match.found: %v", err)
+		}
+		if err := subscriber.SubscribeMatchFailed(uc); err != nil {
+			log.Printf("WARNING: failed to subscribe to match.failed: %v", err)
+		}
+
 		outbox := infra.NewOutboxPublisher(nc, repo)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()

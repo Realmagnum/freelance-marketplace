@@ -49,9 +49,11 @@ func toProtoMatchResult(r *domain.MatchResult) *matchingv1.GetMatchResultRespons
 	candidates := make([]*matchingv1.MatchCandidate, 0, len(r.Candidates))
 	for _, c := range r.Candidates {
 		candidates = append(candidates, &matchingv1.MatchCandidate{
-			WorkerId: c.WorkerID,
-			Score:    c.Score,
-			Name:     c.Name,
+			WorkerId:      c.WorkerID,
+			Score:         c.Score,
+			Name:          c.Name,
+			DistanceKm:    c.DistanceKm,
+			DistanceKnown: c.DistanceKnown,
 		})
 	}
 	return &matchingv1.GetMatchResultResponse{
@@ -59,5 +61,6 @@ func toProtoMatchResult(r *domain.MatchResult) *matchingv1.GetMatchResultRespons
 		TaskId:     r.TaskID,
 		Candidates: candidates,
 		Status:     r.Status,
+		Attempt:    r.Attempt,
 	}
 }

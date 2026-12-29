@@ -27,6 +27,8 @@ message MatchCandidate {
   string worker_id = 1;
   double score = 2;
   string name = 3;
+  double distance_km = 4;
+  bool distance_known = 5;
 }
 
 message GetMatchResultResponse {
@@ -34,4 +36,5 @@ message GetMatchResultResponse {
   string task_id = 2;
   repeated MatchCandidate candidates = 3;
   string status = 4;
+  int32 attempt = 5;
 }

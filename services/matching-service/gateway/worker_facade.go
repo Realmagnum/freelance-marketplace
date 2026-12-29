@@ -26,9 +26,11 @@ func (g *WorkerFacadeGateway) SearchBySkills(ctx context.Context, skills []strin
 	workers := make([]domain.WorkerInfo, 0, len(resp.GetWorkers()))
 	for _, w := range resp.GetWorkers() {
 		workers = append(workers, domain.WorkerInfo{
-			ID:     w.GetId(),
-			Name:   w.GetName(),
-			Skills: w.GetSkills(),
+			ID:       w.GetId(),
+			Name:     w.GetName(),
+			Skills:   w.GetSkills(),
+			CityID:   w.GetCityId(),
+			CityName: w.GetCityName(),
 		})
 	}
 	return workers, nil

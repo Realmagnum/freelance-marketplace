@@ -3,23 +3,36 @@ package domain
 const (
 	MatchStatusCompleted = "completed"
 	MatchStatusPending   = "pending"
+	MatchStatusFailed    = "failed"
+
+	MaxReassignments int32 = 3
+
+	FailureReasonNoEligibleCandidates = "no_eligible_candidates"
+	FailureReasonMaxReassignments     = "max_reassignments_exceeded"
 )
 
 type MatchCandidate struct {
-	WorkerID string
-	Name     string
-	Score    float64
+	WorkerID      string
+	Name          string
+	Score         float64
+	DistanceKm    float64
+	DistanceKnown bool
 }
 
 type MatchResult struct {
 	MatchID    string
 	TaskID     string
+	Attempt    int32
 	Candidates []MatchCandidate
 	Status     string
 }
 
 func (m *MatchResult) IsCompleted() bool {
 	return m.Status == MatchStatusCompleted
+}
+
+func (m *MatchResult) IsTerminal() bool {
+	return m.Status == MatchStatusCompleted || m.Status == MatchStatusFailed
 }
 
 func (m *MatchResult) BestCandidate() *MatchCandidate {
@@ -41,16 +54,53 @@ type TaskCreatedEvent struct {
 	City        string
 }
 
+type OfferRejectedEvent struct {
+	EventID           string
+	TaskID            string
+	ClientID          string
+	Description       string
+	City              string
+	RejectedWorkerID  string
+	RejectedWorkerIDs []string
+	ReassignmentCount int32
+	Reason            string
+}
+
 type MatchFoundEvent struct {
-	TaskID     string
-	WorkerID   string
-	WorkerName string
+	MatchID          string
+	TaskID           string
+	ClientID         string
+	WorkerID         string
+	WorkerName       string
+	Attempt          int32
+	IsReassignment   bool
+	PreviousWorkerID string
+}
+
+type MatchFailedEvent struct {
+	MatchID  string
+	TaskID   string
+	ClientID string
+	Attempt  int32
+	Reason   string
 }
 
 type WorkerInfo struct {
-	ID     string
-	Name   string
-	Skills []string
+	ID       string
+	Name     string
+	Skills   []string
+	CityID   string
+	CityName string
+}
+
+type CityPair struct {
+	From string
+	To   string
+}
+
+type DistanceResult struct {
+	Km    float64
+	Known bool
 }
 
 type AnalysisResult struct {

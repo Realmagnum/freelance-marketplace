@@ -35,6 +35,10 @@ func main() {
 	if taskAddr == "" {
 		taskAddr = defaultTaskServiceAddr
 	}
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" {
+		log.Printf("WARNING: JWT_SECRET is not set; protected routes will fail closed with 401")
+	}
 
 	taskConn, err := grpc.NewClient(taskAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
@@ -44,8 +48,9 @@ func main() {
 
 	taskGW := gateway.NewTaskGateway(taskv1.NewTaskServiceClient(taskConn))
 	uc := usecase.NewGatewayUseCase(taskGW)
-	grpcHandler := handler.NewGatewayGRPCHandler(uc)
-	httpHandler := handler.NewGatewayHTTPHandler(uc)
+	verifier := handler.NewHMACTokenVerifier(jwtSecret)
+	grpcHandler := handler.NewGatewayGRPCHandlerWithAuth(uc, verifier)
+	httpHandler := handler.NewGatewayHTTPHandlerWithAuth(uc, verifier)
 
 	go func() {
 		lis, err := net.Listen("tcp", ":"+grpcPort)
@@ -61,15 +66,7 @@ func main() {
 		}
 	}()
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v1/tasks", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost {
-			httpHandler.HandleCreateTask(w, r)
-			return
-		}
-		httpHandler.HandleListTasks(w, r)
-	})
-	mux.HandleFunc("/api/v1/tasks/", httpHandler.HandleGetTask)
+	mux := handler.NewRouter(httpHandler)
 
 	log.Printf("api-gateway HTTP server listening on :%s", httpPort)
 	if err := http.ListenAndServe(":"+httpPort, mux); err != nil {

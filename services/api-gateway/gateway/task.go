@@ -34,10 +34,11 @@ func (g *TaskGateway) GetTask(ctx context.Context, taskID string) (*domain.Task,
 	}
 	t := resp.GetTask()
 	return &domain.Task{
-		ID:               t.GetId(),
-		Description:      t.GetDescription(),
-		Status:           t.GetStatus(),
-		AssignedWorkerID: t.GetAssignedWorkerId(),
+		ID:                t.GetId(),
+		Description:       t.GetDescription(),
+		Status:            t.GetStatus(),
+		AssignedWorkerID:  t.GetAssignedWorkerId(),
+		ReassignmentCount: t.GetReassignmentCount(),
 	}, nil
 }
 
@@ -49,11 +50,29 @@ func (g *TaskGateway) ListTasks(ctx context.Context, clientID string) ([]domain.
 	tasks := make([]domain.Task, 0, len(resp.GetTasks()))
 	for _, t := range resp.GetTasks() {
 		tasks = append(tasks, domain.Task{
-			ID:               t.GetId(),
-			Description:      t.GetDescription(),
-			Status:           t.GetStatus(),
-			AssignedWorkerID: t.GetAssignedWorkerId(),
+			ID:                t.GetId(),
+			Description:       t.GetDescription(),
+			Status:            t.GetStatus(),
+			AssignedWorkerID:  t.GetAssignedWorkerId(),
+			ReassignmentCount: t.GetReassignmentCount(),
 		})
 	}
 	return tasks, nil
+}
+
+func (g *TaskGateway) RejectOffer(ctx context.Context, params domain.RejectOfferParams) (*domain.RejectOfferResult, error) {
+	resp, err := g.client.RejectOffer(ctx, &taskv1.RejectOfferRequest{
+		TaskId:   params.TaskID,
+		WorkerId: params.WorkerID,
+		Reason:   params.Reason,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &domain.RejectOfferResult{
+		TaskID:                resp.GetTaskId(),
+		Status:                resp.GetStatus(),
+		ReassignmentCount:     resp.GetReassignmentCount(),
+		ReassignmentTriggered: resp.GetReassignmentTriggered(),
+	}, nil
 }
