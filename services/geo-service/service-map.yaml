@@ -1,0 +1,45 @@
+service:
+  name: geo-service
+  domain: geo
+  language: go
+  owned_aggregates:
+    - City
+    - Region
+  responsibilities:
+    - Canonical city and region dictionary with display-name alias resolution
+    - Compute Haversine distances for single pairs and batch requests (GetDistancesBatch)
+
+api:
+  transport: grpc
+  endpoints:
+    - name: GetCity
+      contract: proto/geo/v1/geo.proto#GetCity
+    - name: GetRegion
+      contract: proto/geo/v1/geo.proto#GetRegion
+    - name: GetTimezone
+      contract: proto/geo/v1/geo.proto#GetTimezone
+    - name: GetDistance
+      contract: proto/geo/v1/geo.proto#GetDistance
+    - name: GetDistancesBatch
+      contract: proto/geo/v1/geo.proto#GetDistancesBatch
+
+dependencies:
+  sync: []
+  storage:
+    - type: in-memory
+      name: geo_store
+      owned_by: geo-service
+
+events:
+  published: []
+  consumed: []
+
+edge_cases:
+  - id: EC-GEO-001
+    description: Canonical city IDs and display-name aliases (Moscow, Saint Petersburg, Russian names) resolve to canonical city records
+    test: services/geo-service/usecase/geo_test.go
+  - id: EC-GEO-002
+    description: GetDistancesBatch computes accurate Haversine distances in order and returns error for unknown cities without returning 0
+    test: services/geo-service/usecase/geo_test.go
+
+exceptions: []

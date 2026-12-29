@@ -1,0 +1,62 @@
+service:
+  name: api-gateway
+  domain: gateway
+  language: go
+  owned_aggregates: []
+  responsibilities:
+    - Expose public HTTP REST (/api/v1/tasks, /api/v1/tasks/{task_id}/reject, /health) and gRPC GatewayService
+    - Enforce Bearer JWT sub identity verification and anti-spoofing checks on offer rejection
+    - Delegate task lifecycle operations to task-service via gRPC
+
+api:
+  transport: http
+  public_prefix: /api/v1
+  endpoints:
+    - name: HealthCheck
+      method: GET
+      path: /health
+      contract: docs/api-gateway/api.yaml#/paths/~1health/get
+    - name: CreateTask
+      method: POST
+      path: /api/v1/tasks
+      contract: docs/api-gateway/api.yaml#/paths/~1api~1v1~1tasks/post
+    - name: ListTasks
+      method: GET
+      path: /api/v1/tasks
+      contract: docs/api-gateway/api.yaml#/paths/~1api~1v1~1tasks/get
+    - name: GetTask
+      method: GET
+      path: /api/v1/tasks/{task_id}
+      contract: docs/api-gateway/api.yaml#/paths/~1api~1v1~1tasks~1{task_id}/get
+    - name: RejectOffer
+      method: POST
+      path: /api/v1/tasks/{task_id}/reject
+      contract: docs/api-gateway/api.yaml#/paths/~1api~1v1~1tasks~1{task_id}~1reject/post
+
+dependencies:
+  sync:
+    - service: task-service
+  storage: []
+
+events:
+  published: []
+  consumed: []
+
+edge_cases:
+  - id: EC-GW-001
+    description: Unauthenticated POST /api/v1/tasks/{id}/reject without valid Bearer JWT returns 401 Unauthorized
+    test: services/api-gateway/handler/http_test.go
+  - id: EC-GW-002
+    description: Body worker_id spoofing another worker than JWT sub returns 403 Forbidden
+    test: services/api-gateway/handler/http_test.go
+  - id: EC-GW-003
+    description: Non-assigned worker rejection maps PermissionDenied to 403, missing task to 404, invalid state to 409
+    test: services/api-gateway/handler/http_test.go
+  - id: EC-GW-004
+    description: GetTask and ListTasks thread reassignment_count and failed status end-to-end
+    test: services/api-gateway/handler/http_test.go
+  - id: EC-GW-005
+    description: GET /health returns 200 OK JSON liveness response
+    test: services/api-gateway/handler/http_test.go
+
+exceptions: []

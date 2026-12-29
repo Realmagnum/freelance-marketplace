@@ -1,0 +1,72 @@
+service:
+  name: matching-service
+  domain: matching
+  language: go
+  owned_aggregates:
+    - MatchResult
+  responsibilities:
+    - Match tasks to eligible freelancers on task.created (attempt 0) and task.offer.rejected (attempts 1..3)
+    - Cache immutable SkillAnalyzer output on attempt 0 and reuse across reassignment retries
+    - Rank candidates by rating descending and break ties via single batch GeoService.GetDistancesBatch RPC
+    - Publish match.found or match.failed atomically via outbox
+
+api:
+  transport: grpc
+  endpoints:
+    - name: FindMatch
+      contract: proto/matching/v1/matching.proto#FindMatch
+    - name: GetMatchResult
+      contract: proto/matching/v1/matching.proto#GetMatchResult
+
+dependencies:
+  sync:
+    - service: skill-analyzer
+      unchanged: true
+    - service: worker-facade
+      unchanged: true
+    - service: review-service
+      unchanged: true
+    - service: geo-service
+  storage:
+    - type: in-memory
+      name: matching_store
+      owned_by: matching-service
+
+events:
+  published:
+    - topic: match.found
+      write_path: outbox
+    - topic: match.failed
+      write_path: outbox
+  consumed:
+    - topic: task.created
+      dedup_key: "task_id:0"
+      on_duplicate: ignore
+    - topic: task.offer.rejected
+      dedup_key: "task_id:reassignment_count"
+      on_duplicate: ignore
+
+edge_cases:
+  - id: EC-MS-001
+    description: Identical ratings broken by physical distance via single GetDistancesBatch RPC (never N+1 GetDistance)
+    test: services/matching-service/usecase/matching_test.go
+  - id: EC-MS-002
+    description: Unknown worker city or failed geo lookup falls back to distance_known=false (never 0 km)
+    test: services/matching-service/usecase/matching_test.go
+  - id: EC-MS-003
+    description: SkillAnalyzer.AnalyzeText output is cached on attempt 0 and NOT re-called on reassignment attempts 1..3
+    test: services/matching-service/usecase/matching_test.go
+  - id: EC-MS-004
+    description: Re-matching excludes all rejected_worker_ids and selects next best candidate with attempt>0 and is_reassignment=true
+    test: services/matching-service/usecase/matching_test.go
+  - id: EC-MS-005
+    description: Zero remaining eligible candidates on attempt 0 or reassignment 1..3 emits match.failed via outbox
+    test: services/matching-service/usecase/matching_test.go
+  - id: EC-MS-006
+    description: Transient downstream RPC failure keeps attempt pending so redelivery retries cleanly while completed attempt deduplicates replay
+    test: services/matching-service/usecase/matching_test.go
+  - id: EC-MS-007
+    description: Defense-in-depth rejects task.offer.rejected with reassignment_count > 3 by emitting match.failed without calling downstream RPCs
+    test: services/matching-service/usecase/matching_test.go
+
+exceptions: []

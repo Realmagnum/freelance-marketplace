@@ -1,0 +1,54 @@
+service:
+  name: notification-service
+  domain: notification
+  language: go
+  owned_aggregates:
+    - Notification
+  responsibilities:
+    - Consume match.found to notify the matched freelancer (offer) and the client (task_reassigned on reassignments)
+    - Consume task.failed to notify the client (task_failed) on terminal failure
+    - Enforce composite deduplication with retryable release on transient delivery errors
+
+api:
+  transport: grpc
+  endpoints:
+    - name: SendOffer
+      contract: proto/notification/v1/notification.proto#SendOffer
+    - name: SendNotification
+      contract: proto/notification/v1/notification.proto#SendNotification
+
+dependencies:
+  sync: []
+  storage:
+    - type: in-memory
+      name: notification_store
+      owned_by: notification-service
+
+events:
+  published: []
+  consumed:
+    - topic: match.found
+      dedup_key: "match.found:<match_id>"
+      on_duplicate: ignore
+    - topic: task.failed
+      dedup_key: "task.failed:<task_id>"
+      on_duplicate: ignore
+
+edge_cases:
+  - id: EC-NS-001
+    description: Reassignment match.found (attempt>0, is_reassignment=true) sends offer to new freelancer AND task_reassigned notification to client
+    test: services/notification-service/usecase/notification_test.go
+  - id: EC-NS-002
+    description: Initial match.found (attempt=0, is_reassignment=false) sends offer to freelancer without spurious reassignment alert to client
+    test: services/notification-service/usecase/notification_test.go
+  - id: EC-NS-003
+    description: Duplicate match.found or task.failed replay is deduplicated while distinct attempt match_ids are delivered
+    test: services/notification-service/usecase/notification_test.go
+  - id: EC-NS-004
+    description: Transient delivery error releases in-progress dedup key so redelivery succeeds instead of swallowing notification
+    test: services/notification-service/usecase/notification_test.go
+  - id: EC-NS-005
+    description: task.failed event sends task_failed notification to client with reason and reassignment_count
+    test: services/notification-service/usecase/notification_test.go
+
+exceptions: []

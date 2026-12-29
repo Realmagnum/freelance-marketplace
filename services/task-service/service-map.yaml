@@ -1,0 +1,68 @@
+service:
+  name: task-service
+  domain: task
+  language: go
+  owned_aggregates:
+    - Task
+  responsibilities:
+    - System-of-record for Task lifecycle (open, assigned, failed), assigned_worker_id, reassignment_count, and rejected_worker_ids
+    - Enforce max 3 reassignments limit and worker ownership on RejectOffer
+    - Publish task.created, task.offer.rejected, and task.failed atomically via outbox
+    - Consume match.found and match.failed with terminal-state and attempt-ordering guards
+
+api:
+  transport: grpc
+  endpoints:
+    - name: CreateTask
+      contract: proto/task/v1/task.proto#CreateTask
+    - name: GetTask
+      contract: proto/task/v1/task.proto#GetTask
+    - name: ListTasks
+      contract: proto/task/v1/task.proto#ListTasks
+    - name: RejectOffer
+      contract: proto/task/v1/task.proto#RejectOffer
+
+dependencies:
+  sync: []
+  storage:
+    - type: in-memory
+      name: task_store
+      owned_by: task-service
+
+events:
+  published:
+    - topic: task.created
+      write_path: outbox
+    - topic: task.offer.rejected
+      write_path: outbox
+    - topic: task.failed
+      write_path: outbox
+  consumed:
+    - topic: match.found
+      dedup_key: "match.found:<match_id>"
+      on_duplicate: ignore
+    - topic: match.failed
+      dedup_key: "match.failed:<match_id>"
+      on_duplicate: ignore
+
+edge_cases:
+  - id: EC-TS-001
+    description: Exact recursion boundary allows reassignments 1, 2, 3 and marks status=failed on 4th rejection without exceeding count=3
+    test: services/task-service/usecase/task_test.go
+  - id: EC-TS-002
+    description: Late or replayed match.found or match.failed cannot overwrite terminal failed task or newer attempt
+    test: services/task-service/usecase/task_test.go
+  - id: EC-TS-003
+    description: Duplicate RejectOffer from same worker or rejection by non-assigned worker is rejected without double increment
+    test: services/task-service/usecase/task_test.go
+  - id: EC-TS-004
+    description: match.failed on attempt 0 or reassignment 1..3 transitions task to failed and atomically enqueues task.failed outbox event
+    test: services/task-service/usecase/task_test.go
+  - id: EC-TS-005
+    description: Seed tasks use canonical city IDs aligned with geo-service and worker-profile
+    test: services/task-service/usecase/task_test.go
+  - id: EC-TS-006
+    description: Cross-service end-to-end reassignment chain (w3 -> w1 vs w5 geo tie-break -> w5 -> w8 -> failed) verifies wiring, events, and notifications
+    test: services/task-service/integration_test.go
+
+exceptions: []
