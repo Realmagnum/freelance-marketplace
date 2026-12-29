@@ -10,6 +10,7 @@ service GeoService {
   rpc GetTimezone(GetTimezoneRequest) returns (GetTimezoneResponse);
   rpc GetDistance(GetDistanceRequest) returns (GetDistanceResponse);
   rpc GetDistancesBatch(GetDistancesBatchRequest) returns (GetDistancesBatchResponse);
+  rpc ResolveCity(ResolveCityRequest) returns (ResolveCityResponse);
 }
 
 message GetCityRequest {
@@ -63,4 +64,13 @@ message GetDistancesBatchRequest {
 
 message GetDistancesBatchResponse {
   repeated double distances = 1;
+}
+
+message ResolveCityRequest {
+  string name = 1;
+}
+
+message ResolveCityResponse {
+  string city_id = 1;
+  string name = 2;
 }

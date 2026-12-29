@@ -2,6 +2,7 @@ package repository
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/sskorolev/freelance-marketplace/services/geo-service/domain"
 )
@@ -52,6 +53,24 @@ func (r *MemoryRepo) GetCity(id string) (*domain.City, error) {
 		return nil, fmt.Errorf("city %q not found", id)
 	}
 	return &city, nil
+}
+
+func (r *MemoryRepo) FindCityByName(name string) (*domain.City, error) {
+	normalized := strings.ToLower(strings.TrimSpace(name))
+	if normalized == "" {
+		return nil, fmt.Errorf("city name is required")
+	}
+	if city, ok := r.cities[normalized]; ok {
+		copy := city
+		return &copy, nil
+	}
+	for _, city := range r.cities {
+		if strings.ToLower(city.Name) == normalized {
+			copy := city
+			return &copy, nil
+		}
+	}
+	return nil, fmt.Errorf("city %q not found", name)
 }
 
 func (r *MemoryRepo) GetRegion(id string) (*domain.Region, error) {

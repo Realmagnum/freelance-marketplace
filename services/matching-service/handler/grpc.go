@@ -13,6 +13,7 @@ import (
 type MatchingUseCase interface {
 	FindMatch(taskID, description, city string) string
 	GetMatchResult(matchID string) (*domain.MatchResult, error)
+	RejectOffer(taskID, workerID, reason string) (string, error)
 }
 
 type MatchingHandler struct {
@@ -37,6 +38,17 @@ func (h *MatchingHandler) GetMatchResult(_ context.Context, req *matchingv1.GetM
 	return toProtoMatchResult(result), nil
 }
 
+func (h *MatchingHandler) RejectOffer(_ context.Context, req *matchingv1.RejectOfferRequest) (*matchingv1.RejectOfferResponse, error) {
+	if req.GetTaskId() == "" || req.GetWorkerId() == "" {
+		return nil, status.Error(codes.InvalidArgument, "task_id and worker_id are required")
+	}
+	eventID, err := h.uc.RejectOffer(req.GetTaskId(), req.GetWorkerId(), req.GetReason())
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "reject offer: %v", err)
+	}
+	return &matchingv1.RejectOfferResponse{Accepted: true, EventId: eventID}, nil
+}
+
 func domainToGRPCError(err error) error {
 	var notFound *domain.ErrNotFound
 	if errors.As(err, &notFound) {
@@ -49,15 +61,19 @@ func toProtoMatchResult(r *domain.MatchResult) *matchingv1.GetMatchResultRespons
 	candidates := make([]*matchingv1.MatchCandidate, 0, len(r.Candidates))
 	for _, c := range r.Candidates {
 		candidates = append(candidates, &matchingv1.MatchCandidate{
-			WorkerId: c.WorkerID,
-			Score:    c.Score,
-			Name:     c.Name,
+			WorkerId:   c.WorkerID,
+			Score:      c.Score,
+			Name:       c.Name,
+			DistanceKm: c.DistanceKm,
 		})
 	}
 	return &matchingv1.GetMatchResultResponse{
-		MatchId:    r.MatchID,
-		TaskId:     r.TaskID,
-		Candidates: candidates,
-		Status:     r.Status,
+		MatchId:           r.MatchID,
+		TaskId:            r.TaskID,
+		Candidates:        candidates,
+		Status:            r.Status,
+		OfferedWorkerId:   r.CurrentWorkerID,
+		OfferId:           r.CurrentOfferID,
+		ReassignmentCount: r.ReassignmentCount,
 	}
 }

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 
 	taskv1 "github.com/sskorolev/freelance-marketplace/gen/task/v1"
 	"github.com/sskorolev/freelance-marketplace/services/task-service/domain"
@@ -13,6 +14,9 @@ type TaskUseCase interface {
 	CreateTask(description, clientID, city string) (string, error)
 	GetTask(id string) (*domain.Task, error)
 	ListTasks(clientID string) ([]domain.Task, error)
+	AssignWorker(taskID, workerID string) (*domain.Task, error)
+	ReassignTask(taskID, workerID string) (*domain.Task, error)
+	FailTask(taskID, reason string) (*domain.Task, error)
 }
 
 type TaskHandler struct {
@@ -51,6 +55,43 @@ func (h *TaskHandler) ListTasks(ctx context.Context, req *taskv1.ListTasksReques
 		protoTasks = append(protoTasks, domainToProto(&tasks[i]))
 	}
 	return &taskv1.ListTasksResponse{Tasks: protoTasks}, nil
+}
+
+func (h *TaskHandler) AssignWorker(_ context.Context, req *taskv1.AssignWorkerRequest) (*taskv1.AssignWorkerResponse, error) {
+	task, err := h.uc.AssignWorker(req.GetTaskId(), req.GetWorkerId())
+	if err != nil {
+		return nil, taskErrorToGRPC(err)
+	}
+	return &taskv1.AssignWorkerResponse{Task: domainToProto(task)}, nil
+}
+
+func (h *TaskHandler) ReassignTask(_ context.Context, req *taskv1.ReassignTaskRequest) (*taskv1.ReassignTaskResponse, error) {
+	task, err := h.uc.ReassignTask(req.GetTaskId(), req.GetWorkerId())
+	if err != nil {
+		return nil, taskErrorToGRPC(err)
+	}
+	return &taskv1.ReassignTaskResponse{Task: domainToProto(task)}, nil
+}
+
+func (h *TaskHandler) FailTask(_ context.Context, req *taskv1.FailTaskRequest) (*taskv1.FailTaskResponse, error) {
+	task, err := h.uc.FailTask(req.GetTaskId(), req.GetReason())
+	if err != nil {
+		return nil, taskErrorToGRPC(err)
+	}
+	return &taskv1.FailTaskResponse{Task: domainToProto(task)}, nil
+}
+
+func taskErrorToGRPC(err error) error {
+	var invalidStatus *domain.ErrInvalidStatus
+	var limitExceeded *domain.ErrReassignmentLimitExceeded
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+		return status.Error(codes.NotFound, err.Error())
+	case errors.As(err, &invalidStatus), errors.As(err, &limitExceeded):
+		return status.Error(codes.FailedPrecondition, err.Error())
+	default:
+		return status.Error(codes.Internal, err.Error())
+	}
 }
 
 func domainToProto(t *domain.Task) *taskv1.Task {

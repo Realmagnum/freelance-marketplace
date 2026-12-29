@@ -8,6 +8,7 @@ import (
 
 type GeoRepository interface {
 	GetCity(id string) (*domain.City, error)
+	FindCityByName(name string) (*domain.City, error)
 	GetRegion(id string) (*domain.Region, error)
 }
 
@@ -25,6 +26,14 @@ func (uc *GeoUseCase) GetCity(id string) (*domain.City, error) {
 
 func (uc *GeoUseCase) GetRegion(id string) (*domain.Region, error) {
 	return uc.repo.GetRegion(id)
+}
+
+func (uc *GeoUseCase) ResolveCity(name string) (*domain.City, error) {
+	city, err := uc.repo.FindCityByName(name)
+	if err != nil {
+		return nil, fmt.Errorf("resolve city: %w", err)
+	}
+	return city, nil
 }
 
 func (uc *GeoUseCase) GetTimezone(cityID string) (string, error) {

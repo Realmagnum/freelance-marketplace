@@ -2,15 +2,20 @@ package handler
 
 import (
 	"context"
+	"errors"
+	"strings"
 
 	gatewayv1 "github.com/sskorolev/freelance-marketplace/gen/api-gateway/v1"
 	"github.com/sskorolev/freelance-marketplace/services/api-gateway/domain"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 type GatewayUseCase interface {
 	CreateTask(ctx context.Context, params domain.CreateTaskParams) (string, error)
 	GetTask(ctx context.Context, taskID string) (*domain.Task, error)
 	ListTasks(ctx context.Context, clientID string) ([]domain.Task, error)
+	RejectOffer(ctx context.Context, params domain.RejectOfferParams) (string, error)
 }
 
 type GatewayGRPCHandler struct {
@@ -62,4 +67,22 @@ func (h *GatewayGRPCHandler) ListTasks(ctx context.Context, req *gatewayv1.ListT
 		})
 	}
 	return &gatewayv1.ListTasksResponse{Tasks: protoTasks}, nil
+}
+
+func (h *GatewayGRPCHandler) RejectOffer(ctx context.Context, req *gatewayv1.RejectOfferRequest) (*gatewayv1.RejectOfferResponse, error) {
+	if strings.TrimSpace(req.GetTaskId()) == "" || strings.TrimSpace(req.GetWorkerId()) == "" {
+		return nil, status.Error(codes.InvalidArgument, "task_id and worker_id are required")
+	}
+	eventID, err := h.uc.RejectOffer(ctx, domain.RejectOfferParams{
+		TaskID:   req.GetTaskId(),
+		WorkerID: req.GetWorkerId(),
+		Reason:   req.GetReason(),
+	})
+	if err != nil {
+		if errors.Is(err, domain.ErrInvalidArgument) {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
+		return nil, status.Errorf(codes.Internal, "reject offer: %v", err)
+	}
+	return &gatewayv1.RejectOfferResponse{Accepted: true, EventId: eventID}, nil
 }

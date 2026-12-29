@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -67,6 +68,38 @@ func (h *GatewayHTTPHandler) HandleGetTask(w http.ResponseWriter, r *http.Reques
 		"status":             task.Status,
 		"assigned_worker_id": task.AssignedWorkerID,
 	})
+}
+
+func (h *GatewayHTTPHandler) HandleRejectOffer(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var body struct {
+		TaskID   string `json:"task_id"`
+		WorkerID string `json:"worker_id"`
+		Reason   string `json:"reason"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+	eventID, err := h.uc.RejectOffer(r.Context(), domain.RejectOfferParams{
+		TaskID:   body.TaskID,
+		WorkerID: body.WorkerID,
+		Reason:   body.Reason,
+	})
+	if err != nil {
+		if errors.Is(err, domain.ErrInvalidArgument) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusAccepted)
+	json.NewEncoder(w).Encode(map[string]any{"accepted": true, "event_id": eventID})
 }
 
 func (h *GatewayHTTPHandler) HandleListTasks(w http.ResponseWriter, r *http.Request) {

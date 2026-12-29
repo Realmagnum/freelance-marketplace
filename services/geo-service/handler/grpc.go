@@ -11,6 +11,7 @@ import (
 
 type GeoUseCase interface {
 	GetCity(id string) (*domain.City, error)
+	ResolveCity(name string) (*domain.City, error)
 	GetRegion(id string) (*domain.Region, error)
 	GetTimezone(cityID string) (string, error)
 	GetDistance(cityFromID, cityToID string) (float64, error)
@@ -37,6 +38,17 @@ func (h *GeoHandler) GetCity(_ context.Context, req *geov1.GetCityRequest) (*geo
 		RegionId:  city.RegionID,
 		Latitude:  city.Lat,
 		Longitude: city.Lon,
+	}, nil
+}
+
+func (h *GeoHandler) ResolveCity(_ context.Context, req *geov1.ResolveCityRequest) (*geov1.ResolveCityResponse, error) {
+	city, err := h.uc.ResolveCity(req.GetName())
+	if err != nil {
+		return nil, status.Errorf(codes.NotFound, "city %q not found", req.GetName())
+	}
+	return &geov1.ResolveCityResponse{
+		CityId: city.ID,
+		Name:   city.Name,
 	}, nil
 }
 

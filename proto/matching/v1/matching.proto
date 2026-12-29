@@ -7,6 +7,7 @@ option go_package = "github.com/sskorolev/freelance-marketplace/gen/matching/v1;
 service MatchingService {
   rpc FindMatch(FindMatchRequest) returns (FindMatchResponse);
   rpc GetMatchResult(GetMatchResultRequest) returns (GetMatchResultResponse);
+  rpc RejectOffer(RejectOfferRequest) returns (RejectOfferResponse);
 }
 
 message FindMatchRequest {
@@ -27,6 +28,7 @@ message MatchCandidate {
   string worker_id = 1;
   double score = 2;
   string name = 3;
+  double distance_km = 4;
 }
 
 message GetMatchResultResponse {
@@ -34,4 +36,18 @@ message GetMatchResultResponse {
   string task_id = 2;
   repeated MatchCandidate candidates = 3;
   string status = 4;
+  string offered_worker_id = 5;
+  string offer_id = 6;
+  int32 reassignment_count = 7;
+}
+
+message RejectOfferRequest {
+  string task_id = 1;
+  string worker_id = 2;
+  string reason = 3;
+}
+
+message RejectOfferResponse {
+  bool accepted = 1;
+  string event_id = 2;
 }

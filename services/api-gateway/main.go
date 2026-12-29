@@ -7,6 +7,7 @@ import (
 	"os"
 
 	gatewayv1 "github.com/sskorolev/freelance-marketplace/gen/api-gateway/v1"
+	matchingv1 "github.com/sskorolev/freelance-marketplace/gen/matching/v1"
 	taskv1 "github.com/sskorolev/freelance-marketplace/gen/task/v1"
 	"github.com/sskorolev/freelance-marketplace/services/api-gateway/gateway"
 	"github.com/sskorolev/freelance-marketplace/services/api-gateway/handler"
@@ -17,9 +18,10 @@ import (
 )
 
 const (
-	defaultHTTPPort        = "8080"
-	defaultGRPCPort        = "50051"
-	defaultTaskServiceAddr = "localhost:50052"
+	defaultHTTPPort            = "8080"
+	defaultGRPCPort            = "50051"
+	defaultTaskServiceAddr     = "localhost:50052"
+	defaultMatchingServiceAddr = "localhost:50053"
 )
 
 func main() {
@@ -35,15 +37,28 @@ func main() {
 	if taskAddr == "" {
 		taskAddr = defaultTaskServiceAddr
 	}
+	matchingAddr := os.Getenv("MATCHING_SERVICE_ADDR")
+	if matchingAddr == "" {
+		matchingAddr = defaultMatchingServiceAddr
+	}
 
-	taskConn, err := grpc.NewClient(taskAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	dialOpts := grpc.WithTransportCredentials(insecure.NewCredentials())
+
+	taskConn, err := grpc.NewClient(taskAddr, dialOpts)
 	if err != nil {
 		log.Fatalf("failed to connect to task-service: %v", err)
 	}
 	defer taskConn.Close()
 
+	matchingConn, err := grpc.NewClient(matchingAddr, dialOpts)
+	if err != nil {
+		log.Fatalf("failed to connect to matching-service: %v", err)
+	}
+	defer matchingConn.Close()
+
 	taskGW := gateway.NewTaskGateway(taskv1.NewTaskServiceClient(taskConn))
-	uc := usecase.NewGatewayUseCase(taskGW)
+	matchingGW := gateway.NewMatchingGateway(matchingv1.NewMatchingServiceClient(matchingConn))
+	uc := usecase.NewGatewayUseCase(taskGW, matchingGW)
 	grpcHandler := handler.NewGatewayGRPCHandler(uc)
 	httpHandler := handler.NewGatewayHTTPHandler(uc)
 
@@ -70,6 +85,7 @@ func main() {
 		httpHandler.HandleListTasks(w, r)
 	})
 	mux.HandleFunc("/api/v1/tasks/", httpHandler.HandleGetTask)
+	mux.HandleFunc("/api/v1/offers/reject", httpHandler.HandleRejectOffer)
 
 	log.Printf("api-gateway HTTP server listening on :%s", httpPort)
 	if err := http.ListenAndServe(":"+httpPort, mux); err != nil {
