@@ -1,0 +1,57 @@
+service:
+  name: matching-service
+  domain: matching
+  language: go
+  owned_aggregates:
+    - MatchResult
+  responsibilities:
+    - Rank candidates by rating desc, distance asc tie-breaker
+    - Emit match.found with next-best worker on reassignment
+
+api:
+  transport: grpc
+  public_prefix: ""
+  endpoints:
+    - name: FindMatch
+      method: grpc
+      path: matching.v1.MatchingService/FindMatch
+      contract: proto/matching/v1/matching.proto#/MatchingService/FindMatch
+
+dependencies:
+  sync:
+    - { service: skill-analyzer, unchanged: true }
+    - { service: worker-facade, unchanged: true }
+    - { service: review-service, unchanged: true }
+    - { service: geo-service, unchanged: false }
+  storage:
+    - type: postgres
+      name: app_matching
+      owned_by: matching-service
+
+events:
+  published:
+    - topic: match.found
+      write_path: outbox
+  consumed:
+    - topic: task.created.v1
+      dedup_key: task_id
+      on_duplicate: ignore
+    - topic: task.reassignment_requested.v1
+      dedup_key: task_id
+      on_duplicate: ignore
+
+edge_cases:
+  - id: EC-002
+    description: Identical ratings → nearest by Haversine wins
+    test: services/matching-service/usecase/matching_rank_test.go
+  - id: EC-003
+    description: Geo error → fallback to rating-only order
+    test: services/matching-service/usecase/matching_rank_test.go
+  - id: EC-004
+    description: Duplicate reassignment event dedup by task_id
+    test: services/matching-service/usecase/matching_reassign_test.go
+  - id: EC-005
+    description: No candidates → task failed immediately
+    test: services/matching-service/usecase/matching_reassign_test.go
+
+exceptions: []

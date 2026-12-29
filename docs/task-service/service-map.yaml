@@ -1,0 +1,55 @@
+service:
+  name: task-service
+  domain: task
+  language: go
+  owned_aggregates:
+    - Task
+  responsibilities:
+    - Manage task lifecycle (open/assigned/failed)
+    - Enforce reassignment recursion limit (max 3)
+    - Emit task.reassignment_requested.v1 on rejection
+
+api:
+  transport: grpc
+  public_prefix: ""
+  endpoints:
+    - name: CreateTask
+      method: grpc
+      path: task.v1.TaskService/CreateTask
+      contract: proto/task/v1/task.proto#/TaskService/CreateTask
+      idempotency:
+        required: false
+    - name: RejectTaskOffer
+      method: grpc
+      path: task.v1.TaskService/RejectTaskOffer
+      contract: proto/task/v1/task.proto#/TaskService/RejectTaskOffer
+      idempotency:
+        required: true
+        key_source: "header: X-Idempotency-Key"
+
+dependencies:
+  sync:
+    - { service: matching-service, unchanged: false }
+  storage:
+    - type: postgres
+      name: app_task
+      owned_by: task-service
+
+events:
+  published:
+    - topic: task.reassignment_requested.v1
+      write_path: outbox
+  consumed: []
+
+edge_cases:
+  - id: EC-001
+    description: Rejection when ReassignmentCount == 3 → task.status=failed, no new event
+    test: services/task-service/usecase/task_reject_test.go
+  - id: EC-004
+    description: Duplicate reassignment event dedup by task_id
+    test: services/task-service/usecase/task_reject_test.go
+  - id: EC-005
+    description: No candidates → task failed immediately
+    test: services/matching-service/usecase/matching_reassign_test.go
+
+exceptions: []
