@@ -34,9 +34,11 @@ events:
       write_path: outbox
   consumed:
     - topic: task.created.v1
+      publisher: task-service
       dedup_key: task_id
       on_duplicate: ignore
     - topic: task.reassignment_requested.v1
+      publisher: task-service
       dedup_key: task_id
       on_duplicate: ignore
 
