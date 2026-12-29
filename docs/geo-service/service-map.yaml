@@ -1,0 +1,33 @@
+service:
+  name: geo-service
+  domain: geo
+  language: go
+  owned_aggregates:
+    - City
+    - Region
+  responsibilities:
+    - Provide city/region metadata
+    - Compute Haversine distance between cities
+
+api:
+  transport: grpc
+  public_prefix: ""
+  endpoints:
+    - name: GetDistance
+      method: grpc
+      path: geo.v1.GeoService/GetDistance
+      contract: proto/geo/v1/geo.proto#/GeoService/GetDistance
+
+dependencies:
+  sync: []
+  storage:
+    - type: postgres
+      name: app_geo
+      owned_by: geo-service
+
+events:
+  published: []
+  consumed: []
+
+edge_cases: []
+exceptions: []

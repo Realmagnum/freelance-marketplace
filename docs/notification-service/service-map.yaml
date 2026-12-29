@@ -1,0 +1,44 @@
+service:
+  name: notification-service
+  domain: notification
+  language: go
+  owned_aggregates:
+    - Notification
+  responsibilities:
+    - Deduplicate match.found by match_id
+    - Send offer to worker
+    - Send task.reassigned notification to client
+
+api:
+  transport: grpc
+  public_prefix: ""
+  endpoints:
+    - name: SendOffer
+      method: grpc
+      path: notification.v1.NotificationService/SendOffer
+      contract: proto/notification/v1/notification.proto#/NotificationService/SendOffer
+    - name: SendNotification
+      method: grpc
+      path: notification.v1.NotificationService/SendNotification
+      contract: proto/notification/v1/notification.proto#/NotificationService/SendNotification
+
+dependencies:
+  sync: []
+  storage:
+    - type: postgres
+      name: app_notification
+      owned_by: notification-service
+
+events:
+  published: []
+  consumed:
+    - topic: match.found
+      dedup_key: match_id
+      on_duplicate: ignore
+
+edge_cases:
+  - id: EC-006
+    description: NATS unavailable → outbox retains; no lost notifications
+    test: services/notification-service/usecase/notification_dedup_test.go
+
+exceptions: []

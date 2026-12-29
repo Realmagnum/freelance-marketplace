@@ -27,6 +27,7 @@ message MatchCandidate {
   string worker_id = 1;
   double score = 2;
   string name = 3;
+  double distance_km = 4;
 }
 
 message GetMatchResultResponse {

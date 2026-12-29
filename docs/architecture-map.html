@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Architecture Map (4 units)</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 2rem; background: #0f172a; color: #e2e8f0; }
+    h1 { margin-top: 0; }
+    .diagram { background: #ffffff; color: #0f172a; padding: 1rem; border-radius: 0.75rem; margin-bottom: 1.5rem; overflow-x: auto; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 0.75rem; padding: 1rem; }
+    .card h2 { margin-top: 0; font-size: 1.1rem; display: flex; justify-content: space-between; align-items: center; }
+    .badge { font-size: 0.75rem; background: #334155; padding: 0.15rem 0.5rem; border-radius: 999px; }
+    .card p { margin: 0.35rem 0; font-size: 0.9rem; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <h1>Service &amp; Module Architecture Map</h1>
+  <div class="diagram">
+    <pre class="mermaid">
+flowchart LR
+  svc_0[&quot;geo-service&quot;]
+  db_0[(&quot;app_geo&quot;)]
+  svc_0 --&gt; db_0
+  svc_1[&quot;matching-service&quot;]
+  db_1[(&quot;app_matching&quot;)]
+  svc_1 --&gt; db_1
+  ext_svc_0[&quot;skill-analyzer [unchanged]&quot;]
+  svc_1 --&gt;|sync| ext_svc_0
+  ext_svc_1[&quot;worker-facade [unchanged]&quot;]
+  svc_1 --&gt;|sync| ext_svc_1
+  ext_svc_2[&quot;review-service [unchanged]&quot;]
+  svc_1 --&gt;|sync| ext_svc_2
+  svc_1 --&gt;|sync| svc_0
+  svc_2[&quot;notification-service&quot;]
+  db_2[(&quot;app_notification&quot;)]
+  svc_2 --&gt; db_2
+  svc_3[&quot;task-service&quot;]
+  db_3[(&quot;app_task&quot;)]
+  svc_3 --&gt; db_3
+  svc_3 --&gt;|sync| svc_1
+  svc_3 -. &quot;task.reassignment_requested.v1&quot; .-&gt; svc_1
+  svc_1 -. &quot;match.found&quot; .-&gt; svc_2
+    </pre>
+  </div>
+  <div class="grid">
+      <section class="card">
+        <h2>geo-service <span class="badge">geo</span></h2>
+        <p><strong>Aggregates:</strong> City, Region</p>
+        <p><strong>Storage:</strong> app_geo (postgres)</p>
+        <p><strong>Sync deps:</strong> —</p>
+        <p><strong>Publishes:</strong> —</p>
+        <p><strong>Consumes:</strong> —</p>
+        <p><strong>Edge cases:</strong> 0</p>
+      </section>
+
+      <section class="card">
+        <h2>matching-service <span class="badge">matching</span></h2>
+        <p><strong>Aggregates:</strong> MatchResult</p>
+        <p><strong>Storage:</strong> app_matching (postgres)</p>
+        <p><strong>Sync deps:</strong> skill-analyzer [unchanged], worker-facade [unchanged], review-service [unchanged], geo-service</p>
+        <p><strong>Publishes:</strong> match.found</p>
+        <p><strong>Consumes:</strong> task.created.v1 (dedup: task_id), task.reassignment_requested.v1 (dedup: task_id)</p>
+        <p><strong>Edge cases:</strong> 4</p>
+      </section>
+
+      <section class="card">
+        <h2>notification-service <span class="badge">notification</span></h2>
+        <p><strong>Aggregates:</strong> Notification</p>
+        <p><strong>Storage:</strong> app_notification (postgres)</p>
+        <p><strong>Sync deps:</strong> —</p>
+        <p><strong>Publishes:</strong> —</p>
+        <p><strong>Consumes:</strong> match.found (dedup: match_id)</p>
+        <p><strong>Edge cases:</strong> 1</p>
+      </section>
+
+      <section class="card">
+        <h2>task-service <span class="badge">task</span></h2>
+        <p><strong>Aggregates:</strong> Task</p>
+        <p><strong>Storage:</strong> app_task (postgres)</p>
+        <p><strong>Sync deps:</strong> matching-service</p>
+        <p><strong>Publishes:</strong> task.reassignment_requested.v1</p>
+        <p><strong>Consumes:</strong> —</p>
+        <p><strong>Edge cases:</strong> 3</p>
+      </section>
+  </div>
+  <script type="module">
+    const MERMAID_CDN = 'https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs';
+    import(MERMAID_CDN)
+      .then(({ default: mermaid }) => {
+        mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' });
+        return mermaid.run({ querySelector: '.mermaid' });
+      })
+      .catch(() => {
+        const note = document.createElement('p');
+        note.style.cssText = 'color:#94a3b8;font-size:0.85rem;margin-top:0.5rem;';
+        note.textContent = 'Offline fallback: Mermaid CDN unreachable; raw diagram source shown above.';
+        document.querySelector('.diagram')?.appendChild(note);
+      });
+  </script>
+</body>
+</html>
