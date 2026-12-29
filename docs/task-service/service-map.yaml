@@ -37,6 +37,8 @@ dependencies:
 
 events:
   published:
+    - topic: task.created.v1
+      write_path: outbox
     - topic: task.reassignment_requested.v1
       write_path: outbox
   consumed: []
