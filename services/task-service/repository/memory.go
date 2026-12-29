@@ -95,6 +95,28 @@ func (r *MemoryTaskRepository) List(clientID string) ([]domain.Task, error) {
 	return tasks, nil
 }
 
+func (r *MemoryTaskRepository) IncrementReassignmentCount(taskID string) (int32, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	task, ok := r.tasks[taskID]
+	if !ok {
+		return 0, fmt.Errorf("task %s not found", taskID)
+	}
+	task.ReassignmentCount++
+	return task.ReassignmentCount, nil
+}
+
+func (r *MemoryTaskRepository) SetStatusFailed(taskID string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	task, ok := r.tasks[taskID]
+	if !ok {
+		return fmt.Errorf("task %s not found", taskID)
+	}
+	task.Status = domain.TaskStatusFailed
+	return nil
+}
+
 func (r *MemoryTaskRepository) PollEvents() []domain.OutboxEvent {
 	r.mu.Lock()
 	defer r.mu.Unlock()

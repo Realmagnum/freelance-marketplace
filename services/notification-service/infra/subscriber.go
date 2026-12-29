@@ -18,7 +18,7 @@ type natsMatchFoundPayload struct {
 }
 
 type MatchFoundHandler interface {
-	HandleMatchFound(event domain.MatchFoundEvent)
+	HandleMatchFound(event domain.MatchFoundEvent) bool
 }
 
 type NATSSubscriber struct {

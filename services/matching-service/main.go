@@ -11,6 +11,7 @@ import (
 	reviewv1 "github.com/sskorolev/freelance-marketplace/gen/review/v1"
 	skillanalyzerv1 "github.com/sskorolev/freelance-marketplace/gen/skill-analyzer/v1"
 	workerfacadev1 "github.com/sskorolev/freelance-marketplace/gen/worker-facade/v1"
+	geov1 "github.com/sskorolev/freelance-marketplace/gen/geo/v1"
 	"github.com/sskorolev/freelance-marketplace/services/matching-service/gateway"
 	"github.com/sskorolev/freelance-marketplace/services/matching-service/handler"
 	"github.com/sskorolev/freelance-marketplace/services/matching-service/infra"
@@ -69,7 +70,13 @@ func main() {
 	}
 
 	repo := repository.NewMemoryMatchRepository()
-	uc := usecase.NewMatchingUseCase(repo, analyzerGW, searcherGW, ratingsGW)
+	geoConn, err := grpc.NewClient("localhost:50060", dialOpts)
+	if err != nil {
+		log.Fatalf("failed to connect to geo-service: %v", err)
+	}
+	defer geoConn.Close()
+	geoGW := gateway.NewGeoGateway(geov1.NewGeoServiceClient(geoConn))
+	uc := usecase.NewMatchingUseCase(repo, analyzerGW, searcherGW, ratingsGW, geoGW)
 	h := handler.NewMatchingHandler(uc)
 
 	if nc != nil {

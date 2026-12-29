@@ -6,9 +6,10 @@ const (
 )
 
 type MatchCandidate struct {
-	WorkerID string
-	Name     string
-	Score    float64
+	WorkerID   string
+	Name       string
+	Score      float64
+	DistanceKm float64
 }
 
 type MatchResult struct {
@@ -45,6 +46,7 @@ type MatchFoundEvent struct {
 	TaskID     string
 	WorkerID   string
 	WorkerName string
+	MatchID    string
 }
 
 type WorkerInfo struct {

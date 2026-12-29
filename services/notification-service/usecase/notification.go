@@ -35,7 +35,7 @@ func (uc *NotificationUseCase) SendNotification(notifType, recipientID, title st
 	return notifID, true
 }
 
-func (uc *NotificationUseCase) HandleMatchFound(event domain.MatchFoundEvent) {
+func (uc *NotificationUseCase) HandleMatchFound(event domain.MatchFoundEvent) bool {
 	dedupKey := event.MatchID
 	if dedupKey == "" {
 		dedupKey = event.TaskID
@@ -43,8 +43,9 @@ func (uc *NotificationUseCase) HandleMatchFound(event domain.MatchFoundEvent) {
 
 	if !uc.dedup.MarkProcessed(dedupKey) {
 		log.Printf("duplicate match.found for %s, skipping", dedupKey)
-		return
+		return false
 	}
 
 	log.Printf("Sending offer to worker %s for task %s", event.WorkerID, event.TaskID)
+	return true
 }
