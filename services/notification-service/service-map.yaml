@@ -1,0 +1,24 @@
+service:
+  name: notification-service
+  owned_aggregates:
+    - Notification
+endpoints:
+  - rpc: SendOffer
+  - rpc: SendNotification
+dependencies: {}
+events:
+  publishes: []
+  consumes:
+    - subject: match.found
+      dedup_key: "notify:match:{task_id}:{reassignment_count}"
+      on_duplicate: skip
+    - subject: offer.rejected
+      dedup_key: "notify:reassign:{task_id}:{reassignment_count}"
+      on_duplicate: skip
+    - subject: task.failed
+      dedup_key: "notify:failed:{task_id}"
+      on_duplicate: skip
+edge_cases:
+  - id: EC-5
+    description: notification-service sends client notification on offer.rejected and task.failed with deduplication
+    test: services/notification-service/usecase/notification_test.go

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Architecture Map (8 units)</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 2rem; background: #0f172a; color: #e2e8f0; }
+    h1 { margin-top: 0; }
+    .diagram { background: #ffffff; color: #0f172a; padding: 1rem; border-radius: 0.75rem; margin-bottom: 1.5rem; overflow-x: auto; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 0.75rem; padding: 1rem; }
+    .card h2 { margin-top: 0; font-size: 1.1rem; display: flex; justify-content: space-between; align-items: center; }
+    .badge { font-size: 0.75rem; background: #334155; padding: 0.15rem 0.5rem; border-radius: 999px; }
+    .card p { margin: 0.35rem 0; font-size: 0.9rem; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <h1>Service &amp; Module Architecture Map</h1>
+  <div class="diagram">
+    <pre class="mermaid">
+flowchart LR
+  svc_0[&quot;api-gateway&quot;]
+  svc_0 --&gt;|sync| svc_6
+  svc_1[&quot;geo-service&quot;]
+  svc_2[&quot;matching-service&quot;]
+  svc_2 --&gt;|sync| svc_5
+  svc_2 --&gt;|sync| svc_7
+  svc_2 --&gt;|sync| svc_4
+  svc_2 --&gt;|sync| svc_1
+  svc_3[&quot;notification-service&quot;]
+  svc_4[&quot;review-service&quot;]
+  svc_5[&quot;skill-analyzer&quot;]
+  svc_6[&quot;task-service&quot;]
+  svc_7[&quot;worker-facade&quot;]
+    </pre>
+  </div>
+  <div class="grid">
+      <section class="card">
+        <h2>api-gateway <span class="badge">domain</span></h2>
+        <p><strong>Aggregates:</strong> —</p>
+        <p><strong>Storage:</strong> —</p>
+        <p><strong>Sync deps:</strong> task-service</p>
+        <p><strong>Publishes:</strong> —</p>
+        <p><strong>Consumes:</strong> —</p>
+        <p><strong>Edge cases:</strong> 0</p>
+      </section>
+
+      <section class="card">
+        <h2>geo-service <span class="badge">domain</span></h2>
+        <p><strong>Aggregates:</strong> City</p>
+        <p><strong>Storage:</strong> —</p>
+        <p><strong>Sync deps:</strong> —</p>
+        <p><strong>Publishes:</strong> —</p>
+        <p><strong>Consumes:</strong> —</p>
+        <p><strong>Edge cases:</strong> 0</p>
+      </section>
+
+      <section class="card">
+        <h2>matching-service <span class="badge">domain</span></h2>
+        <p><strong>Aggregates:</strong> MatchResult</p>
+        <p><strong>Storage:</strong> —</p>
+        <p><strong>Sync deps:</strong> skill-analyzer, worker-facade, review-service, geo-service</p>
+        <p><strong>Publishes:</strong> —</p>
+        <p><strong>Consumes:</strong> —</p>
+        <p><strong>Edge cases:</strong> 3</p>
+      </section>
+
+      <section class="card">
+        <h2>notification-service <span class="badge">domain</span></h2>
+        <p><strong>Aggregates:</strong> Notification</p>
+        <p><strong>Storage:</strong> —</p>
+        <p><strong>Sync deps:</strong> —</p>
+        <p><strong>Publishes:</strong> —</p>
+        <p><strong>Consumes:</strong> —</p>
+        <p><strong>Edge cases:</strong> 1</p>
+      </section>
+
+      <section class="card">
+        <h2>review-service <span class="badge">domain</span></h2>
+        <p><strong>Aggregates:</strong> —</p>
+        <p><strong>Storage:</strong> —</p>
+        <p><strong>Sync deps:</strong> —</p>
+        <p><strong>Publishes:</strong> —</p>
+        <p><strong>Consumes:</strong> —</p>
+        <p><strong>Edge cases:</strong> 0</p>
+      </section>
+
+      <section class="card">
+        <h2>skill-analyzer <span class="badge">domain</span></h2>
+        <p><strong>Aggregates:</strong> —</p>
+        <p><strong>Storage:</strong> —</p>
+        <p><strong>Sync deps:</strong> —</p>
+        <p><strong>Publishes:</strong> —</p>
+        <p><strong>Consumes:</strong> —</p>
+        <p><strong>Edge cases:</strong> 0</p>
+      </section>
+
+      <section class="card">
+        <h2>task-service <span class="badge">domain</span></h2>
+        <p><strong>Aggregates:</strong> Task</p>
+        <p><strong>Storage:</strong> —</p>
+        <p><strong>Sync deps:</strong> —</p>
+        <p><strong>Publishes:</strong> —</p>
+        <p><strong>Consumes:</strong> —</p>
+        <p><strong>Edge cases:</strong> 1</p>
+      </section>
+
+      <section class="card">
+        <h2>worker-facade <span class="badge">domain</span></h2>
+        <p><strong>Aggregates:</strong> —</p>
+        <p><strong>Storage:</strong> —</p>
+        <p><strong>Sync deps:</strong> —</p>
+        <p><strong>Publishes:</strong> —</p>
+        <p><strong>Consumes:</strong> —</p>
+        <p><strong>Edge cases:</strong> 0</p>
+      </section>
+  </div>
+  <script type="module">
+    const MERMAID_CDN = 'https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs';
+    import(MERMAID_CDN)
+      .then(({ default: mermaid }) => {
+        mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' });
+        return mermaid.run({ querySelector: '.mermaid' });
+      })
+      .catch(() => {
+        const note = document.createElement('p');
+        note.style.cssText = 'color:#94a3b8;font-size:0.85rem;margin-top:0.5rem;';
+        note.textContent = 'Offline fallback: Mermaid CDN unreachable; raw diagram source shown above.';
+        document.querySelector('.diagram')?.appendChild(note);
+      });
+  </script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+service:
+  name: geo-service
+  unchanged: true
+  owned_aggregates:
+    - City
+endpoints:
+  - rpc: GetDistancesBatch
+dependencies: {}
+events:
+  publishes: []
+  consumes: []
+edge_cases: []

@@ -1,0 +1,34 @@
+service:
+  name: matching-service
+  owned_aggregates:
+    - MatchResult
+endpoints:
+  - rpc: FindMatch
+  - rpc: GetMatchResult
+dependencies:
+  sync:
+    - service: skill-analyzer
+    - service: worker-facade
+    - service: review-service
+    - service: geo-service
+events:
+  publishes:
+    - subject: match.found
+    - subject: matching.failed
+  consumes:
+    - subject: task.created
+      dedup_key: "match:{task_id}:0"
+      on_duplicate: skip
+    - subject: offer.rejected
+      dedup_key: "reassignment:{task_id}:{reassignment_count}"
+      on_duplicate: skip
+edge_cases:
+  - id: EC-1
+    description: Tie-breaker sorts identical-rating candidates by distance_km ascending
+    test: services/matching-service/usecase/matching_test.go
+  - id: EC-2
+    description: Geo-service error falls back to math.MaxFloat64 without failing matching
+    test: services/matching-service/usecase/matching_test.go
+  - id: EC-3
+    description: Previously rejected workers are excluded from re-matching
+    test: services/matching-service/usecase/matching_test.go

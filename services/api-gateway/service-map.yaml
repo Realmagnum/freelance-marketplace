@@ -1,0 +1,23 @@
+service:
+  name: api-gateway
+  owned_aggregates: []
+endpoints:
+  - method: POST
+    path: /v1/tasks
+    rpc: CreateTask
+  - method: GET
+    path: /v1/tasks/{task_id}
+    rpc: GetTask
+  - method: GET
+    path: /v1/tasks
+    rpc: ListTasks
+  - method: POST
+    path: /v1/tasks/{task_id}/reject
+    rpc: RejectOffer
+dependencies:
+  sync:
+    - service: task-service
+events:
+  publishes: []
+  consumes: []
+edge_cases: []

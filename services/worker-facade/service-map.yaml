@@ -1,0 +1,11 @@
+service:
+  name: worker-facade
+  unchanged: true
+  owned_aggregates: []
+endpoints:
+  - rpc: SearchBySkills
+dependencies: {}
+events:
+  publishes: []
+  consumes: []
+edge_cases: []

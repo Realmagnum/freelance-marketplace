@@ -1,0 +1,11 @@
+service:
+  name: review-service
+  unchanged: true
+  owned_aggregates: []
+endpoints:
+  - rpc: GetAverageRating
+dependencies: {}
+events:
+  publishes: []
+  consumes: []
+edge_cases: []

@@ -1,0 +1,26 @@
+service:
+  name: task-service
+  owned_aggregates:
+    - Task
+endpoints:
+  - rpc: CreateTask
+  - rpc: GetTask
+  - rpc: ListTasks
+  - rpc: RejectOffer
+dependencies: {}
+events:
+  publishes:
+    - subject: task.created
+    - subject: offer.rejected
+    - subject: task.failed
+  consumes:
+    - subject: match.found
+      dedup_key: "task-assign:{task_id}:{reassignment_count}"
+      on_duplicate: skip
+    - subject: matching.failed
+      dedup_key: "task-fail:{task_id}:{reassignment_count}"
+      on_duplicate: skip
+edge_cases:
+  - id: EC-4
+    description: RejectOffer increments reassignment_count up to 3 and emits offer.rejected; 4th rejection sets status to failed
+    test: services/task-service/usecase/task_test.go

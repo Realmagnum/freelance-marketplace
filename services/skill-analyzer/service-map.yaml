@@ -1,0 +1,11 @@
+service:
+  name: skill-analyzer
+  unchanged: true
+  owned_aggregates: []
+endpoints:
+  - rpc: AnalyzeText
+dependencies: {}
+events:
+  publishes: []
+  consumes: []
+edge_cases: []
